@@ -120,6 +120,7 @@
         $('f-delete').hidden = !editingId;
         syncForm();
         buildStatic();
+        resetChat();
         restartPreview();
         $('cr-back').onclick = () => { location.hash = '#/'; };
     }
@@ -209,6 +210,54 @@
         location.hash = '#/';
     };
 
+    // ---- AI helper ----
+    let chat = [], aiOnline = false, aiBusy = false;
+    const IDEAS = ['A space game where I dodge asteroids', 'Make it faster', 'Ocean game with sharks', 'Make it a snake game', 'Give me 5 lives', 'Candy catcher called Sweet Rain'];
+
+    function addMsg(role, text, cls) {
+        const d = document.createElement('div');
+        d.className = 'msg ' + role + (cls ? ' ' + cls : '');
+        d.textContent = text;
+        $('ai-log').appendChild(d);
+        $('ai-log').scrollTop = 1e9;
+        return d;
+    }
+    function resetChat() {
+        chat = []; $('ai-log').innerHTML = '';
+        addMsg('ai', 'Hi! Tell me what kind of game you want and I\'ll build it. You can keep chatting to change it afterwards. 🎮');
+        $('ai-mode').textContent = aiOnline ? 'Powered by Claude' : 'Basic helper (no API key)';
+    }
+    $('ai-ideas').innerHTML = '';
+    IDEAS.forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = t;
+        b.onclick = () => { $('ai-input').value = t; $('ai-form').requestSubmit(); };
+        $('ai-ideas').appendChild(b);
+    });
+    $('ai-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = $('ai-input').value.trim();
+        if (!text || aiBusy) return;
+        $('ai-input').value = '';
+        addMsg('user', text);
+        chat.push({ role: 'user', text });
+        aiBusy = true; $('ai-send').disabled = true;
+        const wait = addMsg('ai', 'Thinking…', 'wait');
+        try {
+            const r = await window.ArcadeAI.ask(chat, draft, aiOnline);
+            wait.remove();
+            addMsg('ai', r.reply);
+            chat.push({ role: 'ai', text: r.reply });
+            draft = r.game;
+            syncForm(); restartPreview();
+        } catch (err) {
+            wait.remove(); addMsg('ai', 'Oops, something went wrong. Try again!');
+            chat.pop();
+        }
+        aiBusy = false; $('ai-send').disabled = false; $('ai-input').focus();
+    });
+    window.ArcadeAI.online().then(o => { aiOnline = o; resetChat(); });
+
     // ---- Import ----
     $('btn-import').onclick = () => {
         const code = prompt('Paste a game code from a friend:');
@@ -216,9 +265,7 @@
         try {
             const g = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
             if (!E.TEMPLATES[g.template] || typeof g.title !== 'string') throw 0;
-            const clean = { id: newId(), template: g.template, title: String(g.title).slice(0, 28), player: String(g.player || '😎').slice(0, 4), item: String(g.item || '⭐').slice(0, 4), bad: String(g.bad || '').slice(0, 4),
-                bg1: /^#[0-9a-f]{6}$/i.test(g.bg1) ? g.bg1 : '#7ad7ff', bg2: /^#[0-9a-f]{6}$/i.test(g.bg2) ? g.bg2 : '#2f9e44',
-                speed: Math.min(2.5, Math.max(0.5, +g.speed || 1)), lives: Math.min(9, Math.max(1, Math.round(+g.lives || 3))) };
+            const clean = Object.assign({ id: newId() }, window.ArcadeAI.sanitize(g));
             const list = loadMine(); list.unshift(clean); saveMine(list);
             toast('Game imported!');
             location.hash = '#/play/' + clean.id;

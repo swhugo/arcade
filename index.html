@@ -63,12 +63,22 @@
         <div class="preview">
             <div class="stage"><canvas id="canvas-prev"></canvas></div>
             <p class="hint">Live preview – try it out while you edit.</p>
+            <section class="ai">
+                <div class="ai-head"><b>🤖 AI game helper</b><small id="ai-mode"></small></div>
+                <div class="ai-log" id="ai-log"></div>
+                <div class="ai-ideas" id="ai-ideas"></div>
+                <form id="ai-form" class="ai-form" autocomplete="off">
+                    <input id="ai-input" placeholder="Describe your game or ask for a change…" maxlength="300">
+                    <button class="primary" type="submit" id="ai-send">Send</button>
+                </form>
+            </section>
         </div>
     </div>
 </main>
 
 <div id="toast" class="toast" hidden></div>
 <script src="engine.js"></script>
+<script src="ai.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
