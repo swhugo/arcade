@@ -80,6 +80,7 @@
             for (const w of s.match(/[a-z]+/g) || []) {
                 if (/^(avoid|dodg|escap|hat|fear|over|enemy|enemies|bad|without)/.test(w)) { state = 'bad'; continue; }
                 if (/^(collect|catch|caught|eat|ate|get|grab|find|gather|pick|want|love|good)/.test(w)) { state = 'good'; continue; }
+                if (theme && theme.f && theme.f.includes(w)) continue;
                 const key = EMO[w] ? w : (EMO[w.replace(/s$/, '')] ? w.replace(/s$/, '') : null);
                 if (!key || (key === 'snake' && g.template === 'snake')) continue;
                 const e = EMO[key];
