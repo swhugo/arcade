@@ -10,6 +10,9 @@
         plane: { name: 'Airplane', icon: '✈️', desc: 'Fly through the sky: move up and down, grab coins, avoid birds.' },
         football: { name: 'Football', icon: '⚽', desc: 'Penalty shootout: aim with the mouse or arrows, click or Space to shoot.' },
         tennis: { name: 'Tennis', icon: '🎾', desc: 'Rally against the bot: move up and down and return the ball.' },
+        race: { name: 'Road Rush', icon: '🏁', desc: 'Steer left and right, grab coins, dodge the road blocks.' },
+        hoops: { name: 'Hoops', icon: '🏀', desc: 'Move the mouse to aim, hold click or Space for power, release to shoot.' },
+        bricks: { name: 'Brick Smash', icon: '🧱', desc: 'Bounce the ball, smash all bricks, avoid the falling bombs.' },
         app: { name: 'Full game', icon: '🎮', desc: '', hidden: true },
         custom: { name: 'AI game', icon: '✨', desc: 'Built by the AI just for you.', hidden: true }
     };
@@ -340,6 +343,210 @@
                     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(s.x + 4, s.y + 10, 11, 5, 0, 0, 7); ctx.fill();
                     emoji(ctx, cfg.item, s.x, s.y, 26);
                     if (s.rally >= 3) { ctx.font = '700 16px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('Rally ' + s.rally + '!', W / 2, H - 28); }
+                },
+                score: () => s.score, lives: () => s.lives, over: () => s.over
+            };
+        },
+
+
+        race(cfg, input) {
+            const RW = 360, L = W / 2 - RW / 2 + 28, R = W / 2 + RW / 2 - 28;
+            const s = { x: W / 2, items: [], t: 0, spawn: 0.4, dash: 0, score: 0, dist: 0, lives: cfg.lives, over: false, inv: 0 };
+            return {
+                update(dt) {
+                    s.t += dt; s.inv -= dt;
+                    if (input.pointerX !== null) s.x += (input.pointerX - s.x) * Math.min(1, dt * 10);
+                    const k = input.keys;
+                    if (k.ArrowLeft || k.a) { s.x -= 360 * dt; input.pointerX = null; }
+                    if (k.ArrowRight || k.d) { s.x += 360 * dt; input.pointerX = null; }
+                    s.x = Math.max(L, Math.min(R, s.x));
+                    const sp = 300 * cfg.speed * (1 + s.t / 70);
+                    s.dash = (s.dash + sp * dt) % 60;
+                    s.dist += sp * dt;
+                    s.spawn -= dt;
+                    if (s.spawn <= 0) {
+                        s.spawn = rnd(0.35, 0.8) / Math.sqrt(cfg.speed * (1 + s.t / 70));
+                        s.items.push({ x: rnd(L, R), y: -30, bad: Math.random() < 0.6, v: sp * (Math.random() < 0.5 ? 0.15 : 0) });
+                    }
+                    for (const it of s.items) it.y += (sp - it.v * 0 + (it.bad ? 0 : 0)) * dt;
+                    s.items = s.items.filter(it => {
+                        if (Math.abs(it.x - s.x) < 34 && Math.abs(it.y - (H - 70)) < 44) {
+                            if (it.bad) { if (s.inv <= 0) { s.lives--; s.inv = 1.2; if (s.lives <= 0) s.over = true; } return true; }
+                            s.score += 5; return false;
+                        }
+                        return it.y < H + 40;
+                    });
+                    s.score += sp * dt / 400;
+                },
+                draw(ctx) {
+                    const x0 = W / 2 - RW / 2;
+                    ctx.fillStyle = '#3a3d46'; ctx.fillRect(x0, 0, RW, H);
+                    ctx.fillStyle = '#fff'; ctx.fillRect(x0 - 6, 0, 6, H); ctx.fillRect(x0 + RW, 0, 6, H);
+                    ctx.fillStyle = 'rgba(255,255,255,.8)';
+                    for (let y = -60 + s.dash; y < H; y += 60) { ctx.fillRect(W / 2 - 3 - RW / 6, y, 6, 30); ctx.fillRect(W / 2 - 3 + RW / 6, y, 6, 30); }
+                    for (const it of s.items) emoji(ctx, it.bad ? cfg.bad : cfg.item, it.x, it.y, it.bad ? 42 : 34);
+                    ctx.globalAlpha = s.inv > 0 && Math.floor(s.inv * 10) % 2 ? 0.35 : 1;
+                    // the car: a drawn body with the driver on top
+                    const cx = s.x, cy = H - 70;
+                    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.roundRect(cx - 24, cy - 36, 52, 84, 12); ctx.fill();
+                    ctx.fillStyle = cfg.bg2 === '#3a3d46' ? '#e63946' : '#e63946';
+                    ctx.beginPath(); ctx.roundRect(cx - 26, cy - 42, 52, 84, 14); ctx.fill();
+                    ctx.fillStyle = '#1d3557'; ctx.beginPath(); ctx.roundRect(cx - 19, cy - 22, 38, 22, 6); ctx.fill();
+                    ctx.fillStyle = '#ffd166'; ctx.fillRect(cx - 22, cy - 40, 10, 6); ctx.fillRect(cx + 12, cy - 40, 10, 6);
+                    ctx.fillStyle = '#111'; ctx.fillRect(cx - 31, cy - 28, 6, 20); ctx.fillRect(cx + 25, cy - 28, 6, 20); ctx.fillRect(cx - 31, cy + 14, 6, 20); ctx.fillRect(cx + 25, cy + 14, 6, 20);
+                    emoji(ctx, cfg.player, cx, cy - 10, 26);
+                    ctx.globalAlpha = 1;
+                },
+                score: () => Math.floor(s.score), lives: () => s.lives, over: () => s.over
+            };
+        },
+
+        hoops(cfg, input) {
+            const BX = 90, BY = 330, G = 900;
+            const s = { phase: 'aim', ang: 1, pow: 0, powDir: 1, x: BX, y: BY, vx: 0, vy: 0, t: 0, hx: 470, hy: 170, scored: false, score: 0, lives: cfg.lives, over: false, wait: 0, msg: '', dy: 250, dt: 0 };
+            let wasDown = !!(input.pointerDown || input.keys[' ']);
+            const vel = (a, p) => ({ vx: Math.cos(a) * (280 + p * 640), vy: -Math.sin(a) * (280 + p * 640) });
+            const hit = (px, py, r, bounce) => {
+                const dx = s.x - px, dy = s.y - py, d = Math.hypot(dx, dy);
+                if (d < r + 14 && d > 0) {
+                    const nx = dx / d, ny = dy / d, dot = s.vx * nx + s.vy * ny;
+                    if (dot < 0) { s.vx = (s.vx - 2 * dot * nx) * bounce; s.vy = (s.vy - 2 * dot * ny) * bounce; }
+                    s.x = px + nx * (r + 14); s.y = py + ny * (r + 14);
+                }
+            };
+            return {
+                update(dt) {
+                    const k = input.keys, down = !!(input.pointerDown || k[' ']);
+                    const press = down && !wasDown, release = !down && wasDown; wasDown = down;
+                    s.dt += dt;
+                    s.dy = 250 + Math.sin(s.dt * 1.6 * cfg.speed) * 90; // defender
+                    if (s.phase === 'aim') {
+                        if (input.pointerX !== null && !down) s.ang = Math.atan2(BY - input.pointerY, Math.max(20, input.pointerX - BX));
+                        if (k.ArrowUp || k.w) { s.ang += 1.1 * dt; input.pointerX = null; }
+                        if (k.ArrowDown || k.s) { s.ang -= 1.1 * dt; input.pointerX = null; }
+                        s.ang = Math.max(0.3, Math.min(1.5, s.ang));
+                        if (down) { s.pow += s.powDir * dt * 1.2; if (s.pow >= 1) { s.pow = 1; s.powDir = -1; } if (s.pow <= 0) { s.pow = 0; s.powDir = 1; } }
+                        if (release) { const v = vel(s.ang, s.pow); s.vx = v.vx; s.vy = v.vy; s.x = BX; s.y = BY; s.phase = 'fly'; s.t = 0; s.scored = false; }
+                        if (press) { s.pow = 0; s.powDir = 1; }
+                    } else if (s.phase === 'fly') {
+                        s.t += dt;
+                        const py = s.y;
+                        s.vy += G * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+                        // rim, board and defender
+                        hit(s.hx - 38, s.hy, 4, 0.55); hit(s.hx + 38, s.hy, 4, 0.55);
+                        if (s.x > s.hx + 44 && s.x < s.hx + 62 && s.y > s.hy - 70 && s.y < s.hy + 6) { s.x = s.hx + 44; s.vx = -Math.abs(s.vx) * 0.5; }
+                        if (s.score >= 3) hit(300, s.dy, 22, 0.7);
+                        if (!s.scored && py < s.hy && s.y >= s.hy && s.vy > 0 && Math.abs(s.x - s.hx) < 30) { s.scored = true; s.score++; s.msg = 'Swish! +1'; }
+                        if (s.y > H - 20) { s.y = H - 20; s.vy *= -0.4; s.vx *= 0.7; }
+                        if (s.t > 3.2 || s.x > W + 40 || s.x < -40 || (s.y >= H - 21 && s.t > 0.6)) {
+                            s.phase = 'result'; s.wait = 0.8;
+                            if (!s.scored) { s.lives--; s.msg = 'Miss!'; if (s.lives <= 0) s.over = true; }
+                            else { s.hx = rnd(380, 570); s.hy = rnd(120, 240); }
+                        }
+                    } else if (s.phase === 'result') {
+                        s.wait -= dt;
+                        if (s.wait <= 0 && !s.over) { s.phase = 'aim'; s.x = BX; s.y = BY; s.pow = 0; s.msg = ''; }
+                    }
+                },
+                draw(ctx) {
+                    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, H - 14, W, 14);
+                    // backboard, rim, net
+                    ctx.fillStyle = '#fff'; ctx.fillRect(s.hx + 48, s.hy - 70, 8, 74);
+                    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+                    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(s.hx + i * 17, s.hy + 2); ctx.lineTo(s.hx + i * 10, s.hy + 40); ctx.stroke(); }
+                    ctx.strokeStyle = '#ff5a36'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(s.hx - 40, s.hy); ctx.lineTo(s.hx + 42, s.hy); ctx.stroke();
+                    if (s.score >= 3) emoji(ctx, cfg.bad, 300, s.dy, 46);
+                    emoji(ctx, cfg.player, BX - 44, BY + 14, 58);
+                    if (s.phase === 'aim') {
+                        const v = vel(s.ang, Math.max(0.35, s.pow));
+                        ctx.fillStyle = 'rgba(255,255,255,.7)';
+                        for (let i = 1; i <= 9; i++) {
+                            const t = i * 0.07;
+                            ctx.beginPath(); ctx.arc(BX + v.vx * t, BY + v.vy * t + 0.5 * G * t * t, 3.5, 0, 7); ctx.fill();
+                        }
+                        // power meter
+                        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(20, H - 36, 150, 14);
+                        ctx.fillStyle = s.pow > 0.8 ? '#ff5a36' : '#ffd54a'; ctx.fillRect(20, H - 36, 150 * s.pow, 14);
+                    }
+                    emoji(ctx, cfg.item, s.x, s.y, 30);
+                    if (s.phase === 'result' && s.msg) {
+                        ctx.font = '800 40px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s.msg, W / 2, 90);
+                        ctx.fillStyle = '#fff'; ctx.fillText(s.msg, W / 2, 90);
+                    }
+                },
+                score: () => s.score, lives: () => s.lives, over: () => s.over
+            };
+        },
+
+        bricks(cfg, input) {
+            const COLS = 10, BW = 56, BH = 20, GAP = 4, TOP = 56, PW = 104, PY = H - 34;
+            const s = { px: W / 2, bx: W / 2, by: PY - 12, vx: 0, vy: 0, stuck: true, bricks: [], drops: [], score: 0, lives: cfg.lives, over: false, level: 0, speed: 330 * cfg.speed };
+            const build = () => {
+                s.bricks = [];
+                const rows = Math.min(8, 4 + s.level);
+                for (let r = 0; r < rows; r++) for (let c = 0; c < COLS; c++) s.bricks.push({ x: 20 + c * (BW + GAP), y: TOP + r * (BH + GAP), c: (r * 42 + s.level * 60) % 360 });
+            };
+            build();
+            let wasDown = !!(input.pointerDown || input.keys[' ']);
+            return {
+                update(dt) {
+                    const k = input.keys, down = !!(input.pointerDown || k[' ']);
+                    const press = down && !wasDown; wasDown = down;
+                    if (input.pointerX !== null) s.px += (input.pointerX - s.px) * Math.min(1, dt * 18);
+                    if (k.ArrowLeft || k.a) { s.px -= 520 * dt; input.pointerX = null; }
+                    if (k.ArrowRight || k.d) { s.px += 520 * dt; input.pointerX = null; }
+                    s.px = Math.max(PW / 2, Math.min(W - PW / 2, s.px));
+                    if (s.stuck) {
+                        s.bx = s.px; s.by = PY - 12;
+                        if (press) { s.stuck = false; s.vx = rnd(-120, 120); s.vy = -s.speed; }
+                    } else {
+                        const steps = 3;
+                        for (let i = 0; i < steps; i++) {
+                            s.bx += s.vx * dt / steps; s.by += s.vy * dt / steps;
+                            if (s.bx < 10) { s.bx = 10; s.vx = Math.abs(s.vx); }
+                            if (s.bx > W - 10) { s.bx = W - 10; s.vx = -Math.abs(s.vx); }
+                            if (s.by < 10) { s.by = 10; s.vy = Math.abs(s.vy); }
+                            if (s.vy > 0 && s.by > PY - 14 && s.by < PY + 8 && Math.abs(s.bx - s.px) < PW / 2 + 8) {
+                                const off = (s.bx - s.px) / (PW / 2);
+                                const sp = Math.hypot(s.vx, s.vy);
+                                s.vx = off * sp * 0.75; s.vy = -Math.sqrt(Math.max(sp * sp - s.vx * s.vx, (sp * 0.4) ** 2)); s.by = PY - 14;
+                            }
+                            for (let b = 0; b < s.bricks.length; b++) {
+                                const br = s.bricks[b];
+                                if (s.bx > br.x - 8 && s.bx < br.x + BW + 8 && s.by > br.y - 8 && s.by < br.y + BH + 8) {
+                                    const ox = Math.min(s.bx - (br.x - 8), br.x + BW + 8 - s.bx), oy = Math.min(s.by - (br.y - 8), br.y + BH + 8 - s.by);
+                                    if (ox < oy) s.vx = -s.vx; else s.vy = -s.vy;
+                                    s.bricks.splice(b, 1); s.score++;
+                                    if (Math.random() < 0.13) s.drops.push({ x: br.x + BW / 2, y: br.y + BH });
+                                    break;
+                                }
+                            }
+                        }
+                        if (s.by > H + 10) {
+                            s.lives--; s.stuck = true; s.vx = 0; s.vy = 0;
+                            if (s.lives <= 0) s.over = true;
+                        }
+                    }
+                    for (const d of s.drops) d.y += 170 * dt;
+                    s.drops = s.drops.filter(d => {
+                        if (d.y > PY - 16 && d.y < PY + 16 && Math.abs(d.x - s.px) < PW / 2 + 10) { s.lives--; s.drops = []; if (s.lives <= 0) s.over = true; return false; }
+                        return d.y < H + 20;
+                    });
+                    if (!s.bricks.length) { s.level++; s.score += 10; s.speed = Math.min(620, s.speed * 1.08); build(); s.stuck = true; s.vx = 0; s.vy = 0; s.drops = []; }
+                },
+                draw(ctx) {
+                    for (const b of s.bricks) {
+                        ctx.fillStyle = 'hsl(' + b.c + ',75%,58%)';
+                        ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 5); ctx.fill();
+                        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(b.x + 4, b.y + 3, BW - 8, 4);
+                    }
+                    for (const d of s.drops) emoji(ctx, cfg.bad, d.x, d.y, 28);
+                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(s.px - PW / 2, PY, PW, 12, 6); ctx.fill();
+                    emoji(ctx, cfg.player, s.px, PY - 8, 30);
+                    emoji(ctx, cfg.item, s.bx, s.by, 22);
+                    if (s.stuck && !s.over) { ctx.font = '700 15px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText('Click or press Space to launch', W / 2, H - 6); }
                 },
                 score: () => s.score, lives: () => s.lives, over: () => s.over
             };

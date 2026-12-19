@@ -21,7 +21,13 @@
         G('penalty-kick', 'football', 'Penalty Kick', '🏃', '⚽', '🧤', '#7ad7ff', '#2e8b3d', 1, 3),
         G('night-penalties', 'football', 'Night Penalties', '🕺', '⚽', '🦸', '#0b1033', '#14532d', 1.3, 3),
         G('tennis-pro', 'tennis', 'Tennis Pro', '🧑‍🦱', '🎾', '🤖', '#4aa3ff', '#2f6fd0', 1, 3),
-        G('beach-tennis', 'tennis', 'Beach Tennis', '😎', '🎾', '🦀', '#ffe29a', '#f2a65a', 1, 3)
+        G('beach-tennis', 'tennis', 'Beach Tennis', '😎', '🎾', '🦀', '#ffe29a', '#f2a65a', 1, 3),
+        G('road-rush', 'race', 'Road Rush', '😎', '🪙', '🚧', '#2e8b3d', '#14532d', 1, 3),
+        G('desert-dash', 'race', 'Desert Dash', '🤠', '💎', '🌵', '#f4d58d', '#b5651d', 1.2, 3),
+        G('hoop-star', 'hoops', 'Hoop Star', '😎', '🏀', '🤺', '#ff9f43', '#6c3b1a', 1, 3),
+        G('street-hoops', 'hoops', 'Street Hoops', '🧢', '🏀', '🦹', '#2d3a5a', '#0b1020', 1.3, 3),
+        G('brick-smash', 'bricks', 'Brick Smash', '🛸', '⚪', '💣', '#1b1f4a', '#4b2a7a', 1, 3),
+        G('candy-bricks', 'bricks', 'Candy Bricks', '🍭', '🍬', '🌶️', '#ff9ccf', '#8e3cd8', 1.15, 3)
     ];
 
     const APPS = [
@@ -47,7 +53,7 @@
 
     // ---- Home ----
     let filter = 'all';
-    const CHIPS = [['all', 'All'], ['app', '🎮 Big games'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['snake', '🐍 Snake']];
+    const CHIPS = [['all', 'All'], ['app', '🎮 Big games'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['race', '🏁 Racing'], ['hoops', '🏀 Hoops'], ['bricks', '🧱 Bricks'], ['snake', '🐍 Snake']];
 
     function renderHome() {
         $('chips').innerHTML = '';

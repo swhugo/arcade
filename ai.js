@@ -1,13 +1,13 @@
 // AI helper for the game maker. Uses Claude through the server when an API key is set,
 // otherwise falls back to a simple built-in helper that understands keywords.
 (function () {
-    const SUFFIX = { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake', plane: 'Flight', football: 'Kick', tennis: 'Match' };
+    const SUFFIX = { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake', plane: 'Flight', football: 'Kick', tennis: 'Match', race: 'Race', hoops: 'Hoops', bricks: 'Bricks' };
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 
     function sanitize(g, base) {
         base = base || {};
-        const t = ['catch', 'dodge', 'jump', 'snake', 'plane', 'football', 'tennis', 'custom'].includes(g.template) ? g.template : (base.template || 'catch');
+        const t = ['catch', 'dodge', 'jump', 'snake', 'plane', 'football', 'tennis', 'race', 'hoops', 'bricks', 'custom'].includes(g.template) ? g.template : (base.template || 'catch');
         const em = (v, d) => (typeof v === 'string' && v.trim() ? [...v.trim()].slice(0, 3).join('') : d);
         const rawCode = typeof g.code === 'string' && g.code.length > 20 ? g.code : (base.template === 'custom' ? base.code : null);
         const code = t === 'custom' && rawCode ? rawCode.slice(0, 120000) : null;
@@ -26,6 +26,9 @@
 
     // ---- Built-in helper (no key needed) ----
     const THEMES = [
+        { f: ['racing', 'race', 'racer', 'car', 'cars', 'driving', 'drive', 'driver', 'rally', 'formula', 'traffic', 'highway'], player: '😎', item: '🪙', bad: '🚧', bg: ['#2e8b3d', '#14532d'], name: 'Road', title: 'Road Rush', t: 'race', w: [] },
+        { f: ['basketball', 'hoops', 'hoop', 'basket', 'dunk', 'nba'], player: '😎', item: '🏀', bad: '🤺', bg: ['#ff9f43', '#6c3b1a'], name: 'Hoops', title: 'Hoop Star', t: 'hoops', w: [] },
+        { f: ['bricks', 'brick', 'breakout', 'smash'], player: '🛸', item: '⚪', bad: '💣', bg: ['#1b1f4a', '#4b2a7a'], name: 'Bricks', title: 'Brick Smash', t: 'bricks', w: [] },
         { f: ['football', 'soccer', 'penalty', 'penalties', 'striker', 'goalkeeper', 'goalie'], player: '🏃', item: '⚽', bad: '🧤', bg: ['#7ad7ff', '#2e8b3d'], name: 'Football', title: 'Penalty Kick', t: 'football', w: [] },
         { f: ['airplane', 'aeroplane', 'plane', 'jet', 'pilot', 'flying', 'aircraft', 'helicopter'], player: '✈️', item: '🪙', bad: '🐦', bg: ['#5cc8ff', '#b9ecff'], name: 'Sky', title: 'Sky Pilot', t: 'plane', w: [] },
         { f: ['tennis', 'racket', 'racquet', 'wimbledon', 'pingpong', 'pong'], player: '🧑‍🦱', item: '🎾', bad: '🤖', bg: ['#4aa3ff', '#2f6fd0'], name: 'Tennis', title: 'Tennis Pro', t: 'tennis', w: [] },
@@ -58,7 +61,7 @@
         const g = Object.assign({}, cur);
         if (g.template === 'custom') { return { reply: 'This game was written by the AI, and I\'m only the basic helper right now, so I can\'t change its code. Use the 🔑 Set up AI button to bring the real AI back.', game: cur }; }
         const notes = [];
-        const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake|Flight|Kick|Match)$/.test(cur.title) || THEMES.some(t => t.title === cur.title);
+        const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake|Flight|Kick|Match|Race|Hoops|Bricks)$/.test(cur.title) || THEMES.some(t => t.title === cur.title);
         const isNoun = w => !!(EMO[w] || EMO[w.replace(/s$/, '')]);
         const theme = THEMES.find(t => (t.f || []).some(w => has(s, [w]))) || THEMES.find(t => t.w.some(w => !isNoun(w) && has(s, [w])));
         if (theme) {
@@ -72,6 +75,9 @@
         else if (has(s, ['dodge', 'avoid', 'fly', 'swim', 'escape'])) { g.template = 'dodge'; notes.push('made it a dodge game'); }
         else if (has(s, ['catch', 'collect', 'fall', 'falling', 'rain'])) { g.template = 'catch'; notes.push('made it a catcher'); }
         else if (has(s, ['airplane', 'plane', 'flight', 'pilot'])) { g.template = 'plane'; notes.push('made it an airplane game'); }
+        else if (has(s, ['racing', 'race', 'driving']) ) { g.template = 'race'; notes.push('made it a racing game'); }
+        else if (has(s, ['basketball', 'hoops', 'dunk'])) { g.template = 'hoops'; notes.push('made it a basketball game'); }
+        else if (has(s, ['bricks', 'breakout'])) { g.template = 'bricks'; notes.push('made it a brick smasher'); }
         else if (has(s, ['tennis', 'pong'])) { g.template = 'tennis'; notes.push('made it a tennis game'); }
         else if (has(s, ['football', 'soccer', 'penalty'])) { g.template = 'football'; notes.push('made it a football game'); }
         if (has(s, ['faster', 'fast', 'speed', 'hard', 'harder', 'difficult', 'crazy', 'insane'])) { g.speed = clamp((g.speed || 1) * 1.3, 0.5, 2.5); notes.push('made it faster'); }
