@@ -42,8 +42,23 @@
     // ---- Storage ----
     const loadMine = () => { try { return JSON.parse(localStorage.getItem('arcade.games') || '[]'); } catch (e) { return []; } };
     const saveMine = list => localStorage.setItem('arcade.games', JSON.stringify(list));
-    const allGames = () => loadMine().concat(BUILTIN);
+    // Games other people shared, plus play counts and likes (from the server)
+    let community = [], stats = {};
+    const owner = (() => { let o = localStorage.getItem('arcade.owner'); if (!o) { o = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()) + Date.now()); localStorage.setItem('arcade.owner', o); } return o; })();
+    const liked = () => { try { return JSON.parse(localStorage.getItem('arcade.liked') || '[]'); } catch (e) { return []; } };
+    const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(r => r.json());
+    const allGames = () => {
+        const mine = loadMine(), ids = new Set(mine.map(g => g.id));
+        return mine.concat(community.filter(g => !ids.has(g.id)), BUILTIN);
+    };
     const find = id => allGames().find(g => g.id === id);
+    const statOf = id => stats[id] || { plays: 0, likes: 0 };
+    function loadCommunity() {
+        return fetch('/api/games').then(r => r.json()).then(d => {
+            community = (d.games || []).map(g => Object.assign(g, { community: true }));
+            stats = d.stats || {};
+        }).catch(() => {});
+    }
     const bestOf = id => +localStorage.getItem('arcade.best.' + id) || 0;
 
     function toast(msg) {
@@ -52,7 +67,7 @@
     }
 
     // ---- Home ----
-    let filter = 'all';
+    let filter = 'all', sortBy = 'default';
     const CHIPS = [['all', 'All'], ['app', '🎮 Big games'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['race', '🏁 Racing'], ['hoops', '🏀 Hoops'], ['bricks', '🧱 Bricks'], ['snake', '🐍 Snake']];
 
     function renderHome() {
@@ -64,10 +79,14 @@
             b.onclick = () => { filter = k; renderHome(); };
             $('chips').appendChild(b);
         });
+        $('sort').value = sortBy;
         const q = $('search').value.trim().toLowerCase();
+        const mineIds = new Set(loadMine().map(g => g.id));
         let list = allGames().filter(g =>
-            (filter === 'all' || (filter === 'mine' ? !g.builtin : g.template === filter)) &&
+            (filter === 'all' || (filter === 'mine' ? mineIds.has(g.id) : g.template === filter)) &&
             (!q || g.title.toLowerCase().includes(q)));
+        const score = { plays: g => statOf(g.id).plays, likes: g => statOf(g.id).likes * 1000 + statOf(g.id).plays, new: g => g.created || 0 }[sortBy];
+        if (score) list = list.slice().sort((a, b) => score(b) - score(a));
         const grid = $('grid');
         grid.innerHTML = '';
         if (!q && (filter === 'all' || filter === 'mine')) {
@@ -89,7 +108,9 @@
             if (g.bad) art.insertAdjacentHTML('beforeend', '<span class="b"></span>'), art.querySelector('.b').textContent = g.bad;
             c.querySelector('b').textContent = g.title;
             c.querySelector('small').textContent = g.template === 'app' ? 'Full game' : E.TEMPLATES[g.template].name + (best ? ' · Best ' + best : '');
-            if (!g.builtin) c.insertAdjacentHTML('beforeend', '<span class="tag">MINE</span>');
+            const st = statOf(g.id);
+            if (st.plays || st.likes) { const sp = document.createElement('span'); sp.className = 'stats'; sp.textContent = '▶ ' + st.plays + (st.likes ? '  ♥ ' + st.likes : ''); c.appendChild(sp); }
+            if (!g.builtin) c.insertAdjacentHTML('beforeend', '<span class="tag">' + (mineIds.has(g.id) ? 'MINE' : 'COMMUNITY') + '</span>');
             c.onclick = () => { location.hash = '#/play/' + g.id; };
             grid.appendChild(c);
         });
@@ -101,16 +122,47 @@
     function stopSession() { if (session) { session.stop(); session = null; } }
 
     function showPlay(id) {
-        const g = find(id);
-        if (!g) { location.hash = '#/'; return; }
+        const found = find(id);
+        if (!found) { location.hash = '#/'; return; }
+        // community games with custom code: load the code first
+        if (found.template === 'custom' && !found.code && found.community) {
+            fetch('/api/games/' + id).then(r => r.json()).then(full => {
+                found.code = full.code;
+                if (location.hash === '#/play/' + id) { stopSession(); startPlay(found); }
+            }).catch(() => { location.hash = '#/'; });
+            return;
+        }
+        startPlay(found);
+    }
+
+    function startPlay(g) {
+        const id = g.id;
+        const isMine = loadMine().some(x => x.id === id);
         $('play-title').textContent = g.player + ' ' + g.title;
         session = E.play($('canvas'), g);
         const isApp = g.template === 'app';
         $('stage').classList.toggle('tall', isApp);
         $('play-remix').hidden = isApp; $('play-share').hidden = isApp;
         if (isApp) fetch('/api/apps').then(r => r.json()).then(d => { if (d[g.id] && !d[g.id].up) toast('This game is starting… reload in a few seconds if it stays black.'); }).catch(() => {});
-        $('play-remix').textContent = g.builtin ? '🎨 Remix' : '✏️ Edit';
-        $('play-remix').onclick = () => { if (g.builtin) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
+        $('play-remix').textContent = isMine ? '✏️ Edit' : '🎨 Remix';
+        $('play-remix').onclick = () => { if (!isMine) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
+        // plays and likes
+        post('/api/games/' + id + '/play').then(st => { stats[id] = st; showCounts(); }).catch(() => {});
+        const showCounts = () => {
+            const st = statOf(id), on = liked().includes(id);
+            $('play-like').textContent = (on ? '♥ ' : '♡ ') + st.likes;
+            $('play-like').classList.toggle('liked', on);
+            $('play-count').textContent = '▶ ' + st.plays + ' plays';
+        };
+        showCounts();
+        $('play-like').onclick = () => {
+            const l = liked(), on = l.includes(id);
+            localStorage.setItem('arcade.liked', JSON.stringify(on ? l.filter(x => x !== id) : l.concat(id)));
+            const st = stats[id] = Object.assign({ plays: 0, likes: 0 }, stats[id]);
+            st.likes = Math.max(0, st.likes + (on ? -1 : 1));
+            showCounts();
+            post('/api/games/' + id + '/like', { unlike: on }).then(s2 => { stats[id] = s2; showCounts(); }).catch(() => {});
+        };
         $('play-share').onclick = () => {
             const code = btoa(unescape(encodeURIComponent(JSON.stringify(strip(g)))));
             (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
@@ -140,6 +192,7 @@
         if (!mine && base.builtin) draft.title = base.title + ' (remix)';
         if (!mine && !base.builtin && !base.title) draft.title = '';
         $('f-delete').hidden = !editingId;
+        $('f-share').checked = mine ? mine.shared !== false : true;
         syncForm();
         buildStatic();
         resetChat();
@@ -219,16 +272,21 @@
         if (!draft.item.trim()) draft.item = '⭐';
         if (draft.template !== 'snake' && !draft.bad.trim()) draft.bad = '💣';
         const list = loadMine();
-        const game = Object.assign({ id: editingId || newId() }, draft, { title: draft.title.trim() });
+        const share = $('f-share').checked;
+        const game = Object.assign({ id: editingId || newId() }, draft, { title: draft.title.trim(), shared: share });
         const i = list.findIndex(g => g.id === game.id);
         if (i >= 0) list[i] = game; else list.unshift(game);
         saveMine(list);
-        toast('Published! 🎉');
+        if (share) post('/api/games', { game, owner }).then(() => loadCommunity()).catch(() => toast('Saved here, but sharing failed'));
+        else if (editingId) post('/api/games/' + game.id + '/delete', { owner }).then(() => loadCommunity()).catch(() => {});
+        toast(share ? 'Published for everyone! 🎉' : 'Saved! 🎉');
         location.hash = '#/play/' + game.id;
     });
 
     $('f-delete').onclick = () => {
         if (!editingId || !confirm('Delete this game?')) return;
+        const delId = editingId;
+        post('/api/games/' + delId + '/delete', { owner }).then(() => loadCommunity()).catch(() => {});
         saveMine(loadMine().filter(g => g.id !== editingId));
         localStorage.removeItem('arcade.best.' + editingId);
         toast('Deleted');
@@ -320,6 +378,7 @@
         else { $('view-home').hidden = false; renderHome(); }
         window.scrollTo(0, 0);
     }
+    $('sort').onchange = e => { sortBy = e.target.value; renderHome(); };
     $('btn-create').onclick = () => { remixFrom = null; location.hash = '#/create'; };
     $('logo').onclick = e => { e.preventDefault(); location.hash = '#/'; };
     $('search').addEventListener('input', () => {
@@ -328,4 +387,5 @@
     });
     window.addEventListener('hashchange', route);
     route();
+    loadCommunity().then(() => { if (!$('view-home').hidden) renderHome(); });
 })();

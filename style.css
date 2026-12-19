@@ -79,3 +79,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .ai-head > div, .ai-head { gap: 10px; flex-wrap: wrap; }
 .keybtn { padding: 5px 12px; font-size: .8rem; }
 .stage.tall { max-width: 1200px; aspect-ratio: auto; height: min(82vh, 780px); }
+.sortbar { margin: -6px 0 16px; color: var(--muted); font-size: .9rem; }
+.sortbar select { background: var(--panel); color: var(--text); border: 1px solid #ffffff22; border-radius: 10px; padding: 6px 10px; font: inherit; }
+.card .stats { position: absolute; left: 10px; top: 10px; background: #0007; border-radius: 999px; padding: 2px 9px; font-size: .72rem; font-weight: 700; }
+.plays { color: var(--muted); font-size: .85rem; }
+#play-like.liked { background: var(--pink); }
+.panel label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: .85rem; }
+.panel label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
