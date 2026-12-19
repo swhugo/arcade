@@ -6,7 +6,8 @@
         catch: { name: 'Catcher', icon: '🧺', desc: 'Move left and right, catch the good things, dodge the bad ones.' },
         dodge: { name: 'Dodge', icon: '🏃', desc: 'Move anywhere and avoid the flying obstacles.' },
         jump: { name: 'Runner', icon: '🦘', desc: 'Jump over obstacles and collect items. Click or press Space.' },
-        snake: { name: 'Snake', icon: '🐍', desc: 'Eat, grow, don\'t crash.' }
+        snake: { name: 'Snake', icon: '🐍', desc: 'Eat, grow, don\'t crash.' },
+        custom: { name: 'AI game', icon: '✨', desc: 'Built by the AI just for you.', hidden: true }
     };
 
     function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -183,7 +184,24 @@
     };
 
     // ---- Play: mounts a game on a canvas. Returns {stop()} ----
+    const CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:">';
+
+    // AI-written games run in a sandboxed iframe: no network, no storage, no access to this page.
+    function playCustom(canvas, cfg) {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000';
+        frame.srcdoc = CSP + (cfg.code || '<body style="background:#000;color:#fff;font:20px sans-serif;display:grid;place-items:center">No code</body>');
+        canvas.style.display = 'none';
+        canvas.parentNode.appendChild(frame);
+        const focus = () => { try { frame.contentWindow.focus(); } catch (e) {} };
+        frame.addEventListener('load', focus);
+        frame.addEventListener('mouseenter', focus);
+        return { stop() { frame.remove(); canvas.style.display = ''; } };
+    }
+
     function play(canvas, cfg, hooks) {
+        if (cfg.template === 'custom') return playCustom(canvas, cfg);
         hooks = hooks || {};
         canvas.width = W; canvas.height = H;
         const ctx = canvas.getContext('2d');

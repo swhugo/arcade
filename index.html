@@ -40,6 +40,8 @@
     <div class="maker">
         <form id="form" class="panel" autocomplete="off">
             <label>Title<input id="f-title" maxlength="28" placeholder="My awesome game"></label>
+            <p id="custom-note" class="hint" hidden>✨ This game was built by the AI. Ask it for changes in the chat on the right.</p>
+            <div id="classic-fields">
             <div class="label">Type</div>
             <div class="tpl" id="f-template"></div>
             <div class="row">
@@ -53,7 +55,8 @@
                 <label>Ground<input type="color" id="f-bg2"></label>
                 <div class="themes" id="f-themes"></div>
             </div>
-            <label>Speed <b id="o-speed"></b><input type="range" id="f-speed" min="0.5" max="2.5" step="0.1"></label>
+            </div>
+            <label id="speed-row" class="classic">Speed <b id="o-speed"></b><input type="range" id="f-speed" min="0.5" max="2.5" step="0.1"></label>
             <label id="lives-row">Lives <b id="o-lives"></b><input type="range" id="f-lives" min="1" max="9" step="1"></label>
             <div class="row end">
                 <button type="button" class="ghost" id="f-delete" hidden>Delete</button>
@@ -64,7 +67,7 @@
             <div class="stage"><canvas id="canvas-prev"></canvas></div>
             <p class="hint">Live preview – try it out while you edit.</p>
             <section class="ai">
-                <div class="ai-head"><b>🤖 AI game helper</b><small id="ai-mode"></small></div>
+                <div class="ai-head"><b>🤖 AI game helper</b><small id="ai-mode"></small><button type="button" class="ghost keybtn" id="ai-key" hidden>🔑 Set up AI</button></div>
                 <div class="ai-log" id="ai-log"></div>
                 <div class="ai-ideas" id="ai-ideas"></div>
                 <form id="ai-form" class="ai-form" autocomplete="off">

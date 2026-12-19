@@ -99,7 +99,7 @@
         $('play-back').onclick = () => { location.hash = '#/'; };
     }
 
-    const strip = g => ({ template: g.template, title: g.title, player: g.player, item: g.item, bad: g.bad, bg1: g.bg1, bg2: g.bg2, speed: g.speed, lives: g.lives });
+    const strip = g => Object.assign({ template: g.template, title: g.title, player: g.player, item: g.item, bad: g.bad, bg1: g.bg1, bg2: g.bg2, speed: g.speed, lives: g.lives }, g.code ? { code: g.code } : {});
 
     // ---- Maker ----
     let remixFrom = null, draft = null, editingId = null, prev = null, prevTimer = 0;
@@ -127,7 +127,7 @@
 
     function buildStatic() {
         const tpl = $('f-template'); tpl.innerHTML = '';
-        Object.entries(E.TEMPLATES).forEach(([k, t]) => {
+        Object.entries(E.TEMPLATES).filter(([k, t]) => !t.hidden).forEach(([k, t]) => {
             const b = document.createElement('button');
             b.type = 'button'; b.dataset.k = k;
             b.innerHTML = t.icon + ' ' + t.name + '<small>' + t.desc.split('.')[0] + '</small>';
@@ -160,8 +160,11 @@
         $('f-bg1').value = draft.bg1; $('f-bg2').value = draft.bg2;
         $('f-speed').value = draft.speed; $('o-speed').textContent = draft.speed.toFixed(1) + '×';
         $('f-lives').value = draft.lives; $('o-lives').textContent = draft.lives;
-        const snake = draft.template === 'snake';
-        $('lives-row').hidden = snake;
+        const snake = draft.template === 'snake', custom = draft.template === 'custom';
+        $('lives-row').hidden = snake || custom;
+        $('classic-fields').hidden = custom;
+        $('custom-note').hidden = !custom;
+        $('speed-row').hidden = custom;
         document.querySelectorAll('#f-template button').forEach(b => b.classList.toggle('on', b.dataset.k === draft.template));
     }
 
@@ -225,7 +228,8 @@
     function resetChat() {
         chat = []; $('ai-log').innerHTML = '';
         addMsg('ai', 'Hi! Tell me what kind of game you want and I\'ll build it. You can keep chatting to change it afterwards. 🎮');
-        $('ai-mode').textContent = aiOnline ? 'Powered by Claude' : 'Basic helper (no API key)';
+        $('ai-mode').textContent = aiOnline ? 'Powered by Claude – can build any game' : 'Basic helper (no API key)';
+        $('ai-key').hidden = aiOnline;
     }
     $('ai-ideas').innerHTML = '';
     IDEAS.forEach(t => {
@@ -242,7 +246,7 @@
         addMsg('user', text);
         chat.push({ role: 'user', text });
         aiBusy = true; $('ai-send').disabled = true;
-        const wait = addMsg('ai', 'Thinking…', 'wait');
+        const wait = addMsg('ai', aiOnline ? 'Thinking… (building a new game can take up to a minute)' : 'Thinking…', 'wait');
         try {
             const r = await window.ArcadeAI.ask(chat, draft, aiOnline);
             wait.remove();
@@ -256,6 +260,16 @@
         }
         aiBusy = false; $('ai-send').disabled = false; $('ai-input').focus();
     });
+    $('ai-key').onclick = async () => {
+        const key = prompt('Paste your Anthropic API key (starts with sk-ant-). It is saved only on this computer, in the arcade folder:');
+        if (!key) return;
+        try {
+            const r = await fetch('/api/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error);
+            aiOnline = true; resetChat(); toast('AI connected! Ask for any game 🎉');
+        } catch (err) { toast(err.message || 'Could not connect'); }
+    };
     window.ArcadeAI.online().then(o => { aiOnline = o; resetChat(); });
 
     // ---- Import ----

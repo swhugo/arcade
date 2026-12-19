@@ -6,10 +6,12 @@
 
     function sanitize(g, base) {
         base = base || {};
-        const t = ['catch', 'dodge', 'jump', 'snake'].includes(g.template) ? g.template : (base.template || 'catch');
+        const t = ['catch', 'dodge', 'jump', 'snake', 'custom'].includes(g.template) ? g.template : (base.template || 'catch');
         const em = (v, d) => (typeof v === 'string' && v.trim() ? [...v.trim()].slice(0, 3).join('') : d);
-        return {
-            template: t,
+        const rawCode = typeof g.code === 'string' && g.code.length > 20 ? g.code : (base.template === 'custom' ? base.code : null);
+        const code = t === 'custom' && rawCode ? rawCode.slice(0, 120000) : null;
+        return Object.assign({
+            template: code || t !== 'custom' ? t : 'catch',
             title: String(g.title || base.title || 'My game').slice(0, 28),
             player: em(g.player, base.player || '😎'),
             item: em(g.item, base.item || '⭐'),
@@ -18,7 +20,7 @@
             bg2: hex(g.bg2, base.bg2 || '#2f9e44'),
             speed: clamp(+g.speed || base.speed || 1, 0.5, 2.5),
             lives: clamp(Math.round(+g.lives || base.lives || 3), 1, 9)
-        };
+        }, code ? { code } : {});
     }
 
     // ---- Built-in helper (no key needed) ----
@@ -51,6 +53,7 @@
         const tm = text.match(/(?:call(?:ed)?|name(?:d)?|title)\s+(?:it\s+)?["“']?([^"”'.,!?]{2,28})/i);
         const s = (tm ? text.replace(tm[0], ' ') : text).toLowerCase();
         const g = Object.assign({}, cur);
+        if (g.template === 'custom') { return { reply: 'This game was written by the AI, and I\'m only the basic helper right now, so I can\'t change its code. Use the 🔑 Set up AI button to bring the real AI back.', game: cur }; }
         const notes = [];
         const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake)$/.test(cur.title);
         const isNoun = w => !!(EMO[w] || EMO[w.replace(/s$/, '')]);
@@ -103,7 +106,7 @@
         const col = Object.keys(COLORS).find(c => new RegExp('\\b' + c + '\\b').test(s));
         if (col && !theme && /(background|sky|world|level|colou?r|\bmake it\b|\bturn\b)/.test(s)) { g.bg1 = COLORS[col][0]; g.bg2 = COLORS[col][1]; notes.push('made the background ' + col); }
         if (!notes.length) {
-            return { reply: 'Hmm, I didn\'t get that. I\'m only the basic helper (no API key), but try things like "a dog catching bones", "dragon eating pizza", "space game", "make the background purple", "faster", "5 lives" or "snake".', game: cur };
+            return { reply: 'Hmm, I didn\'t get that. I\'m only the basic helper (the real AI can build ANY game: click 🔑 Set up AI). Try things like "a dog catching bones", "dragon eating pizza", "space game", "make the background purple", "faster", "5 lives" or "snake".', game: cur };
         }
         return { reply: 'Done! I ' + notes.join(', ') + '.', game: g };
     }
