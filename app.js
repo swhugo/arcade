@@ -1,0 +1,248 @@
+(function () {
+    const E = window.ArcadeEngine;
+    const $ = id => document.getElementById(id);
+
+    // ---- Built-in games (presets of the four templates) ----
+    const G = (id, template, title, player, item, bad, bg1, bg2, speed, lives) =>
+        ({ id, builtin: true, template, title, player, item, bad, bg1, bg2, speed, lives });
+    const BUILTIN = [
+        G('fruit-catch', 'catch', 'Fruit Catch', '🧺', '🍎', '💣', '#7ad7ff', '#2f9e44', 1, 3),
+        G('pizza-rain', 'catch', 'Pizza Rain', '😋', '🍕', '🌶️', '#ffb347', '#b8442a', 1.1, 3),
+        G('space-dodge', 'dodge', 'Space Dodge', '🚀', '⭐', '☄️', '#0b0b2e', '#3b1a73', 1, 3),
+        G('shark-swim', 'dodge', 'Shark Swim', '🐠', '🫧', '🦈', '#3ec6ff', '#0a2f6b', 1, 3),
+        G('dino-run', 'jump', 'Dino Run', '🦖', '🥩', '🌵', '#ffe9a8', '#d9a441', 1, 3),
+        G('bunny-hop', 'jump', 'Bunny Hop', '🐰', '🥕', '🪨', '#a8e6ff', '#58b368', 1, 3),
+        G('snake', 'snake', 'Snake', '🐍', '🍎', '', '#1c3b2a', '#0e1f16', 1, 1),
+        G('candy-snake', 'snake', 'Candy Snake', '🐛', '🍬', '', '#ff9ccf', '#8e3cd8', 1.2, 1),
+        G('snow-catch', 'catch', 'Snow Catcher', '⛄', '❄️', '🔥', '#bfe6ff', '#5d8fc7', 1, 3),
+        G('lava-jump', 'jump', 'Lava Jump', '🥷', '💎', '🔥', '#ff8a3d', '#6b1308', 1.2, 3)
+    ];
+
+    const THEMES = [['#7ad7ff', '#2f9e44'], ['#0b0b2e', '#3b1a73'], ['#ffb347', '#b8442a'], ['#3ec6ff', '#0a2f6b'], ['#ff9ccf', '#8e3cd8'], ['#1c3b2a', '#0e1f16']];
+    const PICKS = ['😀', '😎', '🐱', '🐶', '🦊', '🐸', '🦄', '🚀', '🤖', '👻', '🍎', '🍕', '🍪', '⭐', '💎', '🪙', '🎁', '💣', '☄️', '🔥', '🌵', '🦈', '👾', '🕷️'];
+
+    // ---- Storage ----
+    const loadMine = () => { try { return JSON.parse(localStorage.getItem('arcade.games') || '[]'); } catch (e) { return []; } };
+    const saveMine = list => localStorage.setItem('arcade.games', JSON.stringify(list));
+    const allGames = () => loadMine().concat(BUILTIN);
+    const find = id => allGames().find(g => g.id === id);
+    const bestOf = id => +localStorage.getItem('arcade.best.' + id) || 0;
+
+    function toast(msg) {
+        const t = $('toast'); t.textContent = msg; t.hidden = false;
+        clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2200);
+    }
+
+    // ---- Home ----
+    let filter = 'all';
+    const CHIPS = [['all', 'All'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['snake', '🐍 Snake']];
+
+    function renderHome() {
+        $('chips').innerHTML = '';
+        CHIPS.forEach(([k, label]) => {
+            const b = document.createElement('button');
+            b.className = 'chip' + (filter === k ? ' on' : '');
+            b.textContent = label;
+            b.onclick = () => { filter = k; renderHome(); };
+            $('chips').appendChild(b);
+        });
+        const q = $('search').value.trim().toLowerCase();
+        let list = allGames().filter(g =>
+            (filter === 'all' || (filter === 'mine' ? !g.builtin : g.template === filter)) &&
+            (!q || g.title.toLowerCase().includes(q)));
+        const grid = $('grid');
+        grid.innerHTML = '';
+        if (!q && (filter === 'all' || filter === 'mine')) {
+            const c = document.createElement('button');
+            c.className = 'card new';
+            c.innerHTML = '<div class="art">＋</div><div class="meta"><b>Create a game</b><small>Make your own in 1 minute</small></div>';
+            c.onclick = () => { location.hash = '#/create'; };
+            grid.appendChild(c);
+        }
+        list.forEach(g => {
+            const c = document.createElement('button');
+            c.className = 'card';
+            c.style.background = 'linear-gradient(180deg,' + g.bg1 + ',' + g.bg2 + ')';
+            const best = bestOf(g.id);
+            c.innerHTML = '<div class="art"></div><div class="meta"><b></b><small></small></div>';
+            const art = c.querySelector('.art');
+            art.textContent = g.player;
+            if (g.item) art.insertAdjacentHTML('beforeend', '<span class="a"></span>'), art.querySelector('.a').textContent = g.item;
+            if (g.bad) art.insertAdjacentHTML('beforeend', '<span class="b"></span>'), art.querySelector('.b').textContent = g.bad;
+            c.querySelector('b').textContent = g.title;
+            c.querySelector('small').textContent = E.TEMPLATES[g.template].name + (best ? ' · Best ' + best : '');
+            if (!g.builtin) c.insertAdjacentHTML('beforeend', '<span class="tag">MINE</span>');
+            c.onclick = () => { location.hash = '#/play/' + g.id; };
+            grid.appendChild(c);
+        });
+        $('empty').hidden = list.length > 0 || !q;
+    }
+
+    // ---- Play ----
+    let session = null;
+    function stopSession() { if (session) { session.stop(); session = null; } }
+
+    function showPlay(id) {
+        const g = find(id);
+        if (!g) { location.hash = '#/'; return; }
+        $('play-title').textContent = g.player + ' ' + g.title;
+        session = E.play($('canvas'), g);
+        $('play-remix').textContent = g.builtin ? '🎨 Remix' : '✏️ Edit';
+        $('play-remix').onclick = () => { if (g.builtin) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
+        $('play-share').onclick = () => {
+            const code = btoa(unescape(encodeURIComponent(JSON.stringify(strip(g)))));
+            (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
+                () => toast('Game code copied! Send it to a friend.'),
+                () => prompt('Copy this game code:', code));
+        };
+        $('play-full').onclick = () => { const s = $('stage'); (document.fullscreenElement ? document.exitFullscreen() : s.requestFullscreen()).catch(() => {}); };
+        $('play-back').onclick = () => { location.hash = '#/'; };
+    }
+
+    const strip = g => ({ template: g.template, title: g.title, player: g.player, item: g.item, bad: g.bad, bg1: g.bg1, bg2: g.bg2, speed: g.speed, lives: g.lives });
+
+    // ---- Maker ----
+    let remixFrom = null, draft = null, editingId = null, prev = null, prevTimer = 0;
+
+    function newId() { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+    function showCreate(editId) {
+        editingId = null;
+        let base;
+        const mine = editId && loadMine().find(g => g.id === editId);
+        if (mine) { base = mine; editingId = mine.id; }
+        else if (remixFrom) base = remixFrom;
+        else base = G('', 'catch', '', '😎', '🍎', '💣', THEMES[0][0], THEMES[0][1], 1, 3);
+        remixFrom = null;
+        draft = strip(base);
+        if (!mine && base.builtin) draft.title = base.title + ' (remix)';
+        if (!mine && !base.builtin && !base.title) draft.title = '';
+        $('f-delete').hidden = !editingId;
+        syncForm();
+        buildStatic();
+        restartPreview();
+        $('cr-back').onclick = () => { location.hash = '#/'; };
+    }
+
+    function buildStatic() {
+        const tpl = $('f-template'); tpl.innerHTML = '';
+        Object.entries(E.TEMPLATES).forEach(([k, t]) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.dataset.k = k;
+            b.innerHTML = t.icon + ' ' + t.name + '<small>' + t.desc.split('.')[0] + '</small>';
+            b.onclick = () => { draft.template = k; syncForm(); restartPreview(); };
+            tpl.appendChild(b);
+        });
+        const picks = $('f-picks'); picks.innerHTML = '';
+        PICKS.forEach(p => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = p; b.title = 'Click to put it in the focused box';
+            b.onmousedown = e => e.preventDefault(); // keep focus in the emoji field
+            b.onclick = () => {
+                const f = ['f-player', 'f-item', 'f-bad'].includes(document.activeElement.id) ? document.activeElement : $('f-player');
+                f.value = p; f.dispatchEvent(new Event('input'));
+            };
+            picks.appendChild(b);
+        });
+        const th = $('f-themes'); th.innerHTML = '';
+        THEMES.forEach(([a, b]) => {
+            const t = document.createElement('button');
+            t.type = 'button'; t.style.background = 'linear-gradient(135deg,' + a + ',' + b + ')';
+            t.onclick = () => { draft.bg1 = a; draft.bg2 = b; syncForm(); restartPreview(); };
+            th.appendChild(t);
+        });
+    }
+
+    function syncForm() {
+        $('f-title').value = draft.title;
+        $('f-player').value = draft.player; $('f-item').value = draft.item; $('f-bad').value = draft.bad;
+        $('f-bg1').value = draft.bg1; $('f-bg2').value = draft.bg2;
+        $('f-speed').value = draft.speed; $('o-speed').textContent = draft.speed.toFixed(1) + '×';
+        $('f-lives').value = draft.lives; $('o-lives').textContent = draft.lives;
+        const snake = draft.template === 'snake';
+        $('lives-row').hidden = snake;
+        document.querySelectorAll('#f-template button').forEach(b => b.classList.toggle('on', b.dataset.k === draft.template));
+    }
+
+    function restartPreview() {
+        clearTimeout(prevTimer);
+        prevTimer = setTimeout(() => {
+            if (prev) prev.stop();
+            prev = E.play($('canvas-prev'), Object.assign({ id: '_preview' }, draft, { title: draft.title || 'Your game' }));
+        }, 150);
+    }
+    function stopPreview() { clearTimeout(prevTimer); if (prev) { prev.stop(); prev = null; } }
+
+    function bind(id, key, num) {
+        $(id).addEventListener('input', e => {
+            let v = e.target.value;
+            if (num) v = parseFloat(v);
+            draft[key] = v;
+            if (key === 'speed') $('o-speed').textContent = v.toFixed(1) + '×';
+            if (key === 'lives') $('o-lives').textContent = v;
+            restartPreview();
+        });
+    }
+    bind('f-title', 'title'); bind('f-player', 'player'); bind('f-item', 'item'); bind('f-bad', 'bad');
+    bind('f-bg1', 'bg1'); bind('f-bg2', 'bg2'); bind('f-speed', 'speed', true); bind('f-lives', 'lives', true);
+
+    $('form').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!draft.title.trim()) { toast('Give your game a title first!'); $('f-title').focus(); return; }
+        if (!draft.player.trim()) draft.player = '😎';
+        if (!draft.item.trim()) draft.item = '⭐';
+        if (draft.template !== 'snake' && !draft.bad.trim()) draft.bad = '💣';
+        const list = loadMine();
+        const game = Object.assign({ id: editingId || newId() }, draft, { title: draft.title.trim() });
+        const i = list.findIndex(g => g.id === game.id);
+        if (i >= 0) list[i] = game; else list.unshift(game);
+        saveMine(list);
+        toast('Published! 🎉');
+        location.hash = '#/play/' + game.id;
+    });
+
+    $('f-delete').onclick = () => {
+        if (!editingId || !confirm('Delete this game?')) return;
+        saveMine(loadMine().filter(g => g.id !== editingId));
+        localStorage.removeItem('arcade.best.' + editingId);
+        toast('Deleted');
+        location.hash = '#/';
+    };
+
+    // ---- Import ----
+    $('btn-import').onclick = () => {
+        const code = prompt('Paste a game code from a friend:');
+        if (!code) return;
+        try {
+            const g = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+            if (!E.TEMPLATES[g.template] || typeof g.title !== 'string') throw 0;
+            const clean = { id: newId(), template: g.template, title: String(g.title).slice(0, 28), player: String(g.player || '😎').slice(0, 4), item: String(g.item || '⭐').slice(0, 4), bad: String(g.bad || '').slice(0, 4),
+                bg1: /^#[0-9a-f]{6}$/i.test(g.bg1) ? g.bg1 : '#7ad7ff', bg2: /^#[0-9a-f]{6}$/i.test(g.bg2) ? g.bg2 : '#2f9e44',
+                speed: Math.min(2.5, Math.max(0.5, +g.speed || 1)), lives: Math.min(9, Math.max(1, Math.round(+g.lives || 3))) };
+            const list = loadMine(); list.unshift(clean); saveMine(list);
+            toast('Game imported!');
+            location.hash = '#/play/' + clean.id;
+        } catch (e) { toast('That code doesn\'t work 😕'); }
+    };
+
+    // ---- Router ----
+    function route() {
+        stopSession(); stopPreview();
+        const h = location.hash.replace(/^#\/?/, '').split('/');
+        ['home', 'play', 'create'].forEach(v => { $('view-' + v).hidden = true; });
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        if (h[0] === 'play' && h[1]) { $('view-play').hidden = false; showPlay(h[1]); }
+        else if (h[0] === 'create') { $('view-create').hidden = false; showCreate(); }
+        else if (h[0] === 'edit' && h[1]) { $('view-create').hidden = false; showCreate(h[1]); }
+        else { $('view-home').hidden = false; renderHome(); }
+        window.scrollTo(0, 0);
+    }
+    $('btn-create').onclick = () => { remixFrom = null; location.hash = '#/create'; };
+    $('logo').onclick = e => { e.preventDefault(); location.hash = '#/'; };
+    $('search').addEventListener('input', () => {
+        if (location.hash && location.hash !== '#/') location.hash = '#/';
+        else renderHome();
+    });
+    window.addEventListener('hashchange', route);
+    route();
+})();

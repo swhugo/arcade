@@ -1,0 +1,8 @@
+{
+  "name": "arcade",
+  "version": "1.0.0",
+  "description": "Poki-like game platform where you can create your own games",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "license": "MIT"
+}

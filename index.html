@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade – play and create games</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <a class="logo" href="#" id="logo">🕹️ Arcade</a>
+    <input id="search" type="search" placeholder="Search games…" autocomplete="off">
+    <button id="btn-import" class="ghost">Import</button>
+    <button id="btn-create" class="primary">＋ Create game</button>
+</header>
+
+<main id="view-home">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>No games found. Why not create one?</p>
+</main>
+
+<main id="view-play" hidden>
+    <div class="bar">
+        <button class="ghost" id="play-back">← Back</button>
+        <h2 id="play-title"></h2>
+        <span class="spacer"></span>
+        <button class="ghost" id="play-remix">🎨 Remix</button>
+        <button class="ghost" id="play-share">🔗 Share</button>
+        <button class="ghost" id="play-full">⛶ Fullscreen</button>
+    </div>
+    <div class="stage" id="stage"><canvas id="canvas"></canvas></div>
+</main>
+
+<main id="view-create" hidden>
+    <div class="bar">
+        <button class="ghost" id="cr-back">← Back</button>
+        <h2>Game maker</h2>
+    </div>
+    <div class="maker">
+        <form id="form" class="panel" autocomplete="off">
+            <label>Title<input id="f-title" maxlength="28" placeholder="My awesome game"></label>
+            <div class="label">Type</div>
+            <div class="tpl" id="f-template"></div>
+            <div class="row">
+                <label>You<input id="f-player" class="emoji-in" maxlength="4"></label>
+                <label>Good thing<input id="f-item" class="emoji-in" maxlength="4"></label>
+                <label>Bad thing<input id="f-bad" class="emoji-in" maxlength="4"></label>
+            </div>
+            <div class="picks" id="f-picks"></div>
+            <div class="row">
+                <label>Sky<input type="color" id="f-bg1"></label>
+                <label>Ground<input type="color" id="f-bg2"></label>
+                <div class="themes" id="f-themes"></div>
+            </div>
+            <label>Speed <b id="o-speed"></b><input type="range" id="f-speed" min="0.5" max="2.5" step="0.1"></label>
+            <label id="lives-row">Lives <b id="o-lives"></b><input type="range" id="f-lives" min="1" max="9" step="1"></label>
+            <div class="row end">
+                <button type="button" class="ghost" id="f-delete" hidden>Delete</button>
+                <button type="submit" class="primary">💾 Save & publish</button>
+            </div>
+        </form>
+        <div class="preview">
+            <div class="stage"><canvas id="canvas-prev"></canvas></div>
+            <p class="hint">Live preview – try it out while you edit.</p>
+        </div>
+    </div>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
