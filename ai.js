@@ -23,6 +23,7 @@
 
     // ---- Built-in helper (no key needed) ----
     const THEMES = [
+        { f: ['football', 'soccer', 'goalkeeper', 'goalie', 'goal', 'penalty'], player: '🧤', item: '⚽', bad: '🟥', bg: ['#7ad7ff', '#2e8b3d'], name: 'Football', title: 'Goalkeeper', t: 'catch', w: [] },
         { w: ['space', 'rocket', 'galaxy', 'planet', 'alien', 'star'], player: '🚀', item: '⭐', bad: '☄️', bg: ['#0b0b2e', '#3b1a73'], name: 'Space', t: 'dodge' },
         { w: ['ocean', 'sea', 'fish', 'shark', 'water', 'swim', 'underwater'], player: '🐠', item: '🫧', bad: '🦈', bg: ['#3ec6ff', '#0a2f6b'], name: 'Ocean', t: 'dodge' },
         { w: ['snow', 'winter', 'christmas', 'ice', 'xmas'], player: '⛄', item: '🎁', bad: '🔥', bg: ['#bfe6ff', '#5d8fc7'], name: 'Winter', t: 'catch' },
@@ -36,6 +37,14 @@
         { w: ['cat', 'kitten'], player: '🐱', item: '🐟', bad: '🐶', bg: ['#ffd9a0', '#c9783a'], name: 'Cat', t: 'catch' },
         { w: ['money', 'gold', 'coin', 'rich', 'treasure'], player: '🤑', item: '🪙', bad: '💣', bg: ['#2b2b2b', '#6b5a14'], name: 'Gold', t: 'catch' }
     ];
+    // Words -> emoji, so "a dog catching bones" works too
+    const EMO = {
+        dog: '🐶', puppy: '🐶', cat: '🐱', mouse: '🐭', rabbit: '🐰', bunny: '🐰', fox: '🦊', bear: '🐻', panda: '🐼', monkey: '🐵', lion: '🦁', tiger: '🐯', cow: '🐮', pig: '🐷', frog: '🐸', chicken: '🐔', penguin: '🐧', bird: '🐦', owl: '🦉', duck: '🦆', unicorn: '🦄', horse: '🐴', dragon: '🐲', dinosaur: '🦖', turtle: '🐢', snake: '🐍', shark: '🦈', whale: '🐳', dolphin: '🐬', fish: '🐟', octopus: '🐙', crab: '🦀', bee: '🐝', butterfly: '🦋', spider: '🕷️', bat: '🦇', ghost: '👻', alien: '👽', robot: '🤖', monster: '👹', zombie: '🧟', wizard: '🧙', witch: '🧙', ninja: '🥷', pirate: '🏴‍☠️', king: '🤴', queen: '👸', clown: '🤡', baby: '👶', girl: '👧', boy: '👦', man: '👨', woman: '👩', astronaut: '👨‍🚀', superhero: '🦸', skeleton: '💀', skull: '💀',
+        bone: '🦴', bones: '🦴', apple: '🍎', banana: '🍌', strawberry: '🍓', cherry: '🍒', grape: '🍇', watermelon: '🍉', orange: '🍊', lemon: '🍋', carrot: '🥕', corn: '🌽', pizza: '🍕', burger: '🍔', fries: '🍟', hotdog: '🌭', taco: '🌮', sushi: '🍣', donut: '🍩', cookie: '🍪', cake: '🎂', cupcake: '🧁', candy: '🍬', chocolate: '🍫', icecream: '🍦', ice: '🍦', popcorn: '🍿', egg: '🥚', cheese: '🧀', milk: '🥛', coffee: '☕', juice: '🧃',
+        star: '⭐', moon: '🌙', sun: '☀️', cloud: '☁️', rain: '🌧️', snowflake: '❄️', lightning: '⚡', rainbow: '🌈', fire: '🔥', water: '💧', flower: '🌸', rose: '🌹', tree: '🌳', cactus: '🌵', mushroom: '🍄', leaf: '🍃', rock: '🪨', stone: '🪨', volcano: '🌋',
+        coin: '🪙', gold: '🪙', gem: '💎', diamond: '💎', crown: '👑', key: '🔑', gift: '🎁', present: '🎁', balloon: '🎈', bomb: '💣', rocket: '🚀', ufo: '🛸', plane: '✈️', car: '🚗', bus: '🚌', train: '🚂', bike: '🚲', boat: '⛵', ship: '🚢', ball: '⚽', football: '🏈', basketball: '🏀', soccer: '⚽', trophy: '🏆', heart: '❤️', sword: '⚔️', shield: '🛡️', magic: '✨', potion: '🧪', book: '📚', pencil: '✏️', music: '🎵', guitar: '🎸', pumpkin: '🎃', snowman: '⛄', santa: '🎅', tree2: '🎄', meteor: '☄️', asteroid: '☄️', asteroids: '☄️', spike: '🔺', spikes: '🔺', lava: '🔥', poison: '☠️'
+    };
+    const COLORS = { blue: ['#7ad7ff', '#1e63c6'], red: ['#ff8a80', '#a31515'], green: ['#8fe388', '#1f7a3a'], yellow: ['#fff3a0', '#d9a441'], purple: ['#c9a0ff', '#4a1d96'], pink: ['#ffb3d9', '#c2185b'], orange: ['#ffbb66', '#c24d00'], black: ['#2b2b2b', '#000000'], white: ['#ffffff', '#b0c4de'], gray: ['#c7c7c7', '#555555'] };
     const has = (s, words) => words.some(w => new RegExp('\\b' + w + 's?\\b').test(s));
 
     function localAsk(text, cur) {
@@ -43,7 +52,9 @@
         const s = (tm ? text.replace(tm[0], ' ') : text).toLowerCase();
         const g = Object.assign({}, cur);
         const notes = [];
-        const theme = THEMES.find(t => has(s, t.w));
+        const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake)$/.test(cur.title);
+        const isNoun = w => !!(EMO[w] || EMO[w.replace(/s$/, '')]);
+        const theme = THEMES.find(t => (t.f || []).some(w => has(s, [w]))) || THEMES.find(t => t.w.some(w => !isNoun(w) && has(s, [w])));
         if (theme) {
             Object.assign(g, { player: theme.player, item: theme.item, bad: theme.bad, bg1: theme.bg[0], bg2: theme.bg[1] });
             if (!has(s, ['snake', 'jump', 'run', 'dodge', 'avoid', 'catch', 'collect'])) g.template = theme.t;
@@ -59,12 +70,39 @@
         if (lm) { g.lives = +lm[1]; notes.push('set ' + clamp(+lm[1], 1, 9) + ' lives'); }
         else if (/more (lives|life|hearts)/.test(s)) { g.lives = (g.lives || 3) + 2; notes.push('added more lives'); }
         else if (/(fewer|less) (lives|life|hearts)/.test(s)) { g.lives = Math.max(1, (g.lives || 3) - 1); notes.push('took a life away'); }
-        if (theme && !tm && (!cur.title || /^(my game|your game)$/i.test(cur.title))) g.title = theme.name + ' ' + { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake' }[g.template];
+        if (theme && !tm && autoTitle) g.title = theme.title || theme.name + ' ' + { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake' }[g.template];
         if (tm) { g.title = tm[1].trim(); notes.push('named it "' + g.title + '"'); }
         if (/\b(darker|dark|night)\b/.test(s) && !theme) { g.bg1 = '#12122e'; g.bg2 = '#2a1a4d'; notes.push('made it dark'); }
         if (/\b(brighter|bright|sunny|day)\b/.test(s) && !theme) { g.bg1 = '#8fdcff'; g.bg2 = '#4caf50'; notes.push('made it bright'); }
+        // Nouns in the request -> emojis (first = you, second = good thing, third = bad thing)
+        {
+            let state = 'auto', player = null, good = null, bad = null;
+            for (const w of s.match(/[a-z]+/g) || []) {
+                if (/^(avoid|dodg|escap|hat|fear|over|enemy|enemies|bad|without)/.test(w)) { state = 'bad'; continue; }
+                if (/^(collect|catch|caught|eat|ate|get|grab|find|gather|pick|want|love|good)/.test(w)) { state = 'good'; continue; }
+                const key = EMO[w] ? w : (EMO[w.replace(/s$/, '')] ? w.replace(/s$/, '') : null);
+                if (!key || (key === 'snake' && g.template === 'snake')) continue;
+                const e = EMO[key];
+                if ([player, good, bad].includes(e)) continue;
+                if (state === 'bad') { if (!bad) bad = e; }
+                else if (state === 'good') { if (!good) good = e; }
+                else if (!player) player = e;
+                else if (!good) good = e; else if (!bad) bad = e;
+                if (!g._first) g._first = w;
+            }
+            if (player || good || bad) {
+                if (player) g.player = player;
+                if (good) g.item = good;
+                if (bad) g.bad = bad;
+                notes.push('picked ' + [player, good, bad].filter(Boolean).join(' ') + ' for the game');
+                if (!tm && autoTitle) g.title = g._first.replace(/s$/, '').replace(/^./, c => c.toUpperCase()) + ' ' + { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake' }[g.template];
+            }
+            delete g._first;
+        }
+        const col = Object.keys(COLORS).find(c => new RegExp('\\b' + c + '\\b').test(s));
+        if (col && !theme && /(background|sky|world|level|colou?r|\bmake it\b|\bturn\b)/.test(s)) { g.bg1 = COLORS[col][0]; g.bg2 = COLORS[col][1]; notes.push('made the background ' + col); }
         if (!notes.length) {
-            return { reply: 'I\'m the basic helper, so I only know a few words. Try "space game", "ocean dodge", "make it faster", "5 lives" or "make it a snake game". (Add an Anthropic API key to the server to chat with a real AI!)', game: cur };
+            return { reply: 'Hmm, I didn\'t get that. I\'m only the basic helper (no API key), but try things like "a dog catching bones", "dragon eating pizza", "space game", "make the background purple", "faster", "5 lives" or "snake".', game: cur };
         }
         return { reply: 'Done! I ' + notes.join(', ') + '.', game: g };
     }
