@@ -7,6 +7,9 @@
         dodge: { name: 'Dodge', icon: '🏃', desc: 'Move anywhere and avoid the flying obstacles.' },
         jump: { name: 'Runner', icon: '🦘', desc: 'Jump over obstacles and collect items. Click or press Space.' },
         snake: { name: 'Snake', icon: '🐍', desc: 'Eat, grow, don\'t crash.' },
+        plane: { name: 'Airplane', icon: '✈️', desc: 'Fly through the sky: move up and down, grab coins, avoid birds.' },
+        football: { name: 'Football', icon: '⚽', desc: 'Penalty shootout: aim with the mouse or arrows, click or Space to shoot.' },
+        tennis: { name: 'Tennis', icon: '🎾', desc: 'Rally against the bot: move up and down and return the ball.' },
         custom: { name: 'AI game', icon: '✨', desc: 'Built by the AI just for you.', hidden: true }
     };
 
@@ -137,6 +140,207 @@
                     ctx.globalAlpha = 1;
                 },
                 score: () => Math.floor(s.score), lives: () => s.lives, over: () => s.over
+            };
+        },
+
+
+        plane(cfg, input) {
+            const s = { y: H / 2, items: [], clouds: [], t: 0, spawn: 0.5, score: 0, lives: cfg.lives, over: false, inv: 0, sec: 0 };
+            for (let i = 0; i < 7; i++) s.clouds.push({ x: rnd(0, W), y: rnd(20, H - 20), v: rnd(30, 110), r: rnd(0.6, 1.4) });
+            return {
+                update(dt) {
+                    s.t += dt; s.inv -= dt;
+                    if (input.pointerY !== null) s.y += (input.pointerY - s.y) * Math.min(1, dt * 7);
+                    const k = input.keys;
+                    if (k.ArrowUp || k.w) { s.y -= 330 * dt; input.pointerY = null; }
+                    if (k.ArrowDown || k.s) { s.y += 330 * dt; input.pointerY = null; }
+                    s.y = Math.max(30, Math.min(H - 30, s.y));
+                    const sp = 230 * cfg.speed * (1 + s.t / 80);
+                    for (const c of s.clouds) { c.x -= (c.v + sp * 0.25) * dt; if (c.x < -80) { c.x = W + 80; c.y = rnd(20, H - 20); } }
+                    s.spawn -= dt;
+                    if (s.spawn <= 0) {
+                        s.spawn = rnd(0.7, 1.4) / Math.sqrt(cfg.speed * (1 + s.t / 80));
+                        if (Math.random() < 0.45) {
+                            const y = rnd(60, H - 60), n = 3 + Math.floor(Math.random() * 3);
+                            for (let i = 0; i < n; i++) s.items.push({ x: W + 30 + i * 46, y: y + Math.sin(i * 0.9) * 22, bad: false, ph: 0, amp: 0 });
+                        } else {
+                            s.items.push({ x: W + 30, y: rnd(50, H - 50), bad: true, ph: rnd(0, 6), amp: rnd(0, 60), base: 0 });
+                        }
+                    }
+                    for (const it of s.items) {
+                        it.x -= (it.bad ? sp * 1.15 : sp) * dt;
+                        if (it.bad && it.amp) { it.ph += dt * 3; it.y += Math.cos(it.ph) * it.amp * dt * 3; it.y = Math.max(30, Math.min(H - 30, it.y)); }
+                    }
+                    s.items = s.items.filter(it => {
+                        if (Math.hypot(it.x - 120, it.y - s.y) < 36) {
+                            if (it.bad) { if (s.inv <= 0) { s.lives--; s.inv = 1.2; if (s.lives <= 0) s.over = true; } return true; }
+                            s.score += 2; return false;
+                        }
+                        return it.x > -40;
+                    });
+                    s.sec += dt; if (s.sec >= 1) { s.sec -= 1; s.score++; }
+                },
+                draw(ctx) {
+                    ctx.fillStyle = 'rgba(255,255,255,.55)';
+                    for (const c of s.clouds) {
+                        ctx.beginPath();
+                        ctx.ellipse(c.x, c.y, 46 * c.r, 18 * c.r, 0, 0, 7);
+                        ctx.ellipse(c.x - 24 * c.r, c.y + 5 * c.r, 28 * c.r, 14 * c.r, 0, 0, 7);
+                        ctx.ellipse(c.x + 26 * c.r, c.y + 4 * c.r, 30 * c.r, 14 * c.r, 0, 0, 7);
+                        ctx.fill();
+                    }
+                    for (const it of s.items) emoji(ctx, it.bad ? cfg.bad : cfg.item, it.x, it.y, it.bad ? 38 : 30);
+                    ctx.globalAlpha = s.inv > 0 && Math.floor(s.inv * 10) % 2 ? 0.35 : 1;
+                    emoji(ctx, cfg.player, 120, s.y, 56);
+                    ctx.globalAlpha = 1;
+                },
+                score: () => Math.floor(s.score), lives: () => s.lives, over: () => s.over
+            };
+        },
+
+        football(cfg, input) {
+            const GL = 180, GR = 460, GT = 70, GB = 175; // goal rectangle
+            const s = { aimX: W / 2, aimY: 120, phase: 'aim', t: 0, bx: W / 2, by: 330, tx: 0, ty: 0, kx: W / 2, ky: 150, kFrom: W / 2, kTo: W / 2, sway: 0, msg: '', msgT: 0, score: 0, lives: cfg.lives, over: false, goals: 0 };
+            let wasDown = !!(input.pointerDown || input.keys[' ']);
+            return {
+                update(dt) {
+                    const k = input.keys, down = !!(input.pointerDown || k[' '] || k.Enter);
+                    const press = down && !wasDown; wasDown = down;
+                    s.sway += dt;
+                    if (s.phase === 'aim') {
+                        if (input.pointerX !== null) { s.aimX = input.pointerX; s.aimY = input.pointerY; }
+                        if (k.ArrowLeft || k.a) { s.aimX -= 260 * dt; input.pointerX = null; }
+                        if (k.ArrowRight || k.d) { s.aimX += 260 * dt; input.pointerX = null; }
+                        if (k.ArrowUp || k.w) { s.aimY -= 200 * dt; input.pointerX = null; }
+                        if (k.ArrowDown || k.s) { s.aimY += 200 * dt; input.pointerX = null; }
+                        s.aimX = Math.max(GL - 40, Math.min(GR + 40, s.aimX));
+                        s.aimY = Math.max(GT - 25, Math.min(GB + 10, s.aimY));
+                        s.kx = W / 2 + Math.sin(s.sway * 2.2 * cfg.speed) * 70;
+                        s.ky = 150;
+                        if (press) {
+                            s.phase = 'shot'; s.t = 0; s.tx = s.aimX; s.ty = s.aimY;
+                            const p = Math.min(0.75, 0.2 * cfg.speed + s.goals * 0.03);
+                            const guess = Math.random() < p;
+                            s.kFrom = s.kx;
+                            s.kTo = guess ? s.tx + rnd(-25, 25) : rnd(GL + 20, GR - 20);
+                            s.kTo = Math.max(GL + 25, Math.min(GR - 25, s.kTo));
+                        }
+                    } else if (s.phase === 'shot') {
+                        s.t += dt / 0.55;
+                        const e = Math.min(1, s.t), ke = 1 - Math.pow(1 - Math.min(1, s.t * 1.2), 2);
+                        s.bx = W / 2 + (s.tx - W / 2) * e; s.by = 330 + (s.ty - 330) * e;
+                        s.kx = s.kFrom + (s.kTo - s.kFrom) * ke;
+                        s.ky = 150 + Math.sin(ke * Math.PI) * -14;
+                        if (s.t >= 1) {
+                            const inGoal = s.tx > GL && s.tx < GR && s.ty > GT && s.ty < GB;
+                            if (!inGoal) { s.msg = 'Wide! 😬'; s.lives--; }
+                            else if (Math.abs(s.tx - s.kx) < 52 && Math.abs(s.ty - s.ky) < 62) { s.msg = 'Saved! 🧤'; s.lives--; }
+                            else { s.msg = 'GOAL! 🎉'; s.score++; s.goals++; }
+                            s.phase = 'result'; s.msgT = 1.2;
+                        }
+                    } else if (s.phase === 'result') {
+                        s.msgT -= dt;
+                        if (s.msgT <= 0) {
+                            if (s.lives <= 0) s.over = true;
+                            else { s.phase = 'aim'; s.bx = W / 2; s.by = 330; s.kx = W / 2; }
+                        }
+                    }
+                },
+                draw(ctx) {
+                    // grass stripes
+                    ctx.fillStyle = 'rgba(255,255,255,.07)';
+                    for (let i = 0; i < 8; i += 2) ctx.fillRect(0, 190 + i * 26, W, 26);
+                    // penalty box + spot
+                    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 3;
+                    ctx.strokeRect(95, GT + 105, 450, 140);
+                    ctx.beginPath(); ctx.arc(W / 2, 330, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+                    // net + goal frame
+                    ctx.save(); ctx.beginPath(); ctx.rect(GL, GT, GR - GL, GB - GT); ctx.clip();
+                    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(GL, GT, GR - GL, GB - GT);
+                    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+                    for (let x = GL; x <= GR; x += 14) { ctx.beginPath(); ctx.moveTo(x, GT); ctx.lineTo(x, GB); ctx.stroke(); }
+                    for (let y = GT; y <= GB; y += 14) { ctx.beginPath(); ctx.moveTo(GL, y); ctx.lineTo(GR, y); ctx.stroke(); }
+                    ctx.restore();
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+                    ctx.beginPath(); ctx.moveTo(GL, GB); ctx.lineTo(GL, GT); ctx.lineTo(GR, GT); ctx.lineTo(GR, GB); ctx.stroke();
+                    emoji(ctx, cfg.bad, s.kx, s.ky, 54);
+                    // striker
+                    emoji(ctx, cfg.player, W / 2 - 46, 352, 58);
+                    // ball (shrinks with distance)
+                    const sc = 1 - 0.45 * Math.min(1, s.phase === 'aim' ? 0 : (330 - s.by) / 260);
+                    emoji(ctx, cfg.item, s.bx, s.by, 34 * sc);
+                    if (s.phase === 'aim') {
+                        ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.arc(s.aimX, s.aimY, 16, 0, 7); ctx.stroke();
+                        ctx.beginPath(); ctx.moveTo(s.aimX - 24, s.aimY); ctx.lineTo(s.aimX + 24, s.aimY); ctx.moveTo(s.aimX, s.aimY - 24); ctx.lineTo(s.aimX, s.aimY + 24); ctx.stroke();
+                    }
+                    if (s.phase === 'result') {
+                        ctx.font = '800 46px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s.msg, W / 2, 255);
+                        ctx.fillStyle = '#fff'; ctx.fillText(s.msg, W / 2, 255);
+                    }
+                },
+                score: () => s.score, lives: () => s.lives, over: () => s.over
+            };
+        },
+
+        tennis(cfg, input) {
+            const PX = 56, BX = W - 56, PH = 84;
+            const s = { py: H / 2, by: H / 2, bsy: H / 2, x: W / 2, y: H / 2, vx: 0, vy: 0, wait: 0.9, dir: 1, speed: 320 * cfg.speed, rally: 0, score: 0, lives: cfg.lives, over: false, bt: 0 };
+            const serve = dir => { s.x = W / 2; s.y = rnd(120, H - 120); s.dir = dir; s.wait = 0.9; s.vx = 0; s.vy = 0; s.speed = 320 * cfg.speed; s.rally = 0; };
+            return {
+                update(dt) {
+                    const k = input.keys;
+                    if (input.pointerY !== null) s.py += (input.pointerY - s.py) * Math.min(1, dt * 16);
+                    if (k.ArrowUp || k.w) { s.py -= 430 * dt; input.pointerY = null; }
+                    if (k.ArrowDown || k.s) { s.py += 430 * dt; input.pointerY = null; }
+                    s.py = Math.max(PH / 2, Math.min(H - PH / 2, s.py));
+                    // bot: follows the ball with limited speed and some error
+                    s.bt += dt;
+                    const aim = (s.vx > 0 ? s.y : H / 2) + Math.sin(s.bt * 1.7) * 26;
+                    const bs = (170 + Math.min(180, s.score * 6)) * cfg.speed;
+                    const d = aim - s.by;
+                    s.by += Math.max(-bs * dt, Math.min(bs * dt, d));
+                    s.by = Math.max(PH / 2, Math.min(H - PH / 2, s.by));
+                    if (s.wait > 0) {
+                        s.wait -= dt;
+                        if (s.wait <= 0) { s.vx = s.speed * s.dir; s.vy = rnd(-160, 160); }
+                        return;
+                    }
+                    s.x += s.vx * dt; s.y += s.vy * dt;
+                    if (s.y < 14) { s.y = 14; s.vy = Math.abs(s.vy); }
+                    if (s.y > H - 14) { s.y = H - 14; s.vy = -Math.abs(s.vy); }
+                    // player hit
+                    if (s.vx < 0 && s.x < PX + 34 && s.x > PX - 10 && Math.abs(s.y - s.py) < PH / 2 + 12) {
+                        s.speed = Math.min(760, s.speed * 1.06);
+                        s.vx = s.speed; s.vy = (s.y - s.py) * 6 + s.vy * 0.2; s.x = PX + 34; s.rally++; s.score++;
+                    }
+                    // bot hit
+                    if (s.vx > 0 && s.x > BX - 34 && s.x < BX + 10 && Math.abs(s.y - s.by) < PH / 2 + 12) {
+                        s.speed = Math.min(760, s.speed * 1.04);
+                        s.vx = -s.speed; s.vy = (s.y - s.by) * 6 + s.vy * 0.2; s.x = BX - 34;
+                    }
+                    if (s.x < -20) { s.lives--; if (s.lives <= 0) s.over = true; else serve(-1); }
+                    else if (s.x > W + 20) { s.score += 5; serve(1); }
+                },
+                draw(ctx) {
+                    // court
+                    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
+                    ctx.strokeRect(20, 20, W - 40, H - 40);
+                    ctx.beginPath(); ctx.moveTo(20, H / 2); ctx.lineTo(W - 20, H / 2); ctx.moveTo(150, 20); ctx.lineTo(150, H - 20); ctx.moveTo(W - 150, 20); ctx.lineTo(W - 150, H - 20); ctx.stroke();
+                    ctx.setLineDash([10, 10]); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.9)';
+                    ctx.beginPath(); ctx.moveTo(W / 2, 20); ctx.lineTo(W / 2, H - 20); ctx.stroke(); ctx.setLineDash([]);
+                    // rackets
+                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(PX + 24, s.py - PH / 2, 9, PH, 5); ctx.fill();
+                    ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.roundRect(BX - 33, s.by - PH / 2, 9, PH, 5); ctx.fill();
+                    emoji(ctx, cfg.player, PX - 4, s.py, 52);
+                    emoji(ctx, cfg.bad, BX + 4, s.by, 52);
+                    // ball with shadow
+                    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(s.x + 4, s.y + 10, 11, 5, 0, 0, 7); ctx.fill();
+                    emoji(ctx, cfg.item, s.x, s.y, 26);
+                    if (s.rally >= 3) { ctx.font = '700 16px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('Rally ' + s.rally + '!', W / 2, H - 28); }
+                },
+                score: () => s.score, lives: () => s.lives, over: () => s.over
             };
         },
 

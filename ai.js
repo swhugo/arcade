@@ -1,12 +1,13 @@
 // AI helper for the game maker. Uses Claude through the server when an API key is set,
 // otherwise falls back to a simple built-in helper that understands keywords.
 (function () {
+    const SUFFIX = { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake', plane: 'Flight', football: 'Kick', tennis: 'Match' };
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 
     function sanitize(g, base) {
         base = base || {};
-        const t = ['catch', 'dodge', 'jump', 'snake', 'custom'].includes(g.template) ? g.template : (base.template || 'catch');
+        const t = ['catch', 'dodge', 'jump', 'snake', 'plane', 'football', 'tennis', 'custom'].includes(g.template) ? g.template : (base.template || 'catch');
         const em = (v, d) => (typeof v === 'string' && v.trim() ? [...v.trim()].slice(0, 3).join('') : d);
         const rawCode = typeof g.code === 'string' && g.code.length > 20 ? g.code : (base.template === 'custom' ? base.code : null);
         const code = t === 'custom' && rawCode ? rawCode.slice(0, 120000) : null;
@@ -25,7 +26,9 @@
 
     // ---- Built-in helper (no key needed) ----
     const THEMES = [
-        { f: ['football', 'soccer', 'goalkeeper', 'goalie', 'goal', 'penalty'], player: '🧤', item: '⚽', bad: '🟥', bg: ['#7ad7ff', '#2e8b3d'], name: 'Football', title: 'Goalkeeper', t: 'catch', w: [] },
+        { f: ['football', 'soccer', 'penalty', 'penalties', 'striker', 'goalkeeper', 'goalie'], player: '🏃', item: '⚽', bad: '🧤', bg: ['#7ad7ff', '#2e8b3d'], name: 'Football', title: 'Penalty Kick', t: 'football', w: [] },
+        { f: ['airplane', 'aeroplane', 'plane', 'jet', 'pilot', 'flying', 'aircraft', 'helicopter'], player: '✈️', item: '🪙', bad: '🐦', bg: ['#5cc8ff', '#b9ecff'], name: 'Sky', title: 'Sky Pilot', t: 'plane', w: [] },
+        { f: ['tennis', 'racket', 'racquet', 'wimbledon', 'pingpong', 'pong'], player: '🧑‍🦱', item: '🎾', bad: '🤖', bg: ['#4aa3ff', '#2f6fd0'], name: 'Tennis', title: 'Tennis Pro', t: 'tennis', w: [] },
         { w: ['space', 'rocket', 'galaxy', 'planet', 'alien', 'star'], player: '🚀', item: '⭐', bad: '☄️', bg: ['#0b0b2e', '#3b1a73'], name: 'Space', t: 'dodge' },
         { w: ['ocean', 'sea', 'fish', 'shark', 'water', 'swim', 'underwater'], player: '🐠', item: '🫧', bad: '🦈', bg: ['#3ec6ff', '#0a2f6b'], name: 'Ocean', t: 'dodge' },
         { w: ['snow', 'winter', 'christmas', 'ice', 'xmas'], player: '⛄', item: '🎁', bad: '🔥', bg: ['#bfe6ff', '#5d8fc7'], name: 'Winter', t: 'catch' },
@@ -55,25 +58,29 @@
         const g = Object.assign({}, cur);
         if (g.template === 'custom') { return { reply: 'This game was written by the AI, and I\'m only the basic helper right now, so I can\'t change its code. Use the 🔑 Set up AI button to bring the real AI back.', game: cur }; }
         const notes = [];
-        const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake)$/.test(cur.title);
+        const autoTitle = !cur.title || /^(my game|your game)$/i.test(cur.title) || /(Catcher|Dodge|Run|Snake|Flight|Kick|Match)$/.test(cur.title) || THEMES.some(t => t.title === cur.title);
         const isNoun = w => !!(EMO[w] || EMO[w.replace(/s$/, '')]);
         const theme = THEMES.find(t => (t.f || []).some(w => has(s, [w]))) || THEMES.find(t => t.w.some(w => !isNoun(w) && has(s, [w])));
         if (theme) {
             Object.assign(g, { player: theme.player, item: theme.item, bad: theme.bad, bg1: theme.bg[0], bg2: theme.bg[1] });
             if (!has(s, ['snake', 'jump', 'run', 'dodge', 'avoid', 'catch', 'collect'])) g.template = theme.t;
+            if (theme.f && theme.f.some(w => has(s, [w]))) g.template = theme.t;
             notes.push('themed it as ' + theme.name.toLowerCase());
         }
         if (has(s, ['snake'])) { g.template = 'snake'; notes.push('made it a snake game'); }
         else if (has(s, ['jump', 'run', 'runner', 'hop'])) { g.template = 'jump'; notes.push('made it a runner'); }
         else if (has(s, ['dodge', 'avoid', 'fly', 'swim', 'escape'])) { g.template = 'dodge'; notes.push('made it a dodge game'); }
         else if (has(s, ['catch', 'collect', 'fall', 'falling', 'rain'])) { g.template = 'catch'; notes.push('made it a catcher'); }
+        else if (has(s, ['airplane', 'plane', 'flight', 'pilot'])) { g.template = 'plane'; notes.push('made it an airplane game'); }
+        else if (has(s, ['tennis', 'pong'])) { g.template = 'tennis'; notes.push('made it a tennis game'); }
+        else if (has(s, ['football', 'soccer', 'penalty'])) { g.template = 'football'; notes.push('made it a football game'); }
         if (has(s, ['faster', 'fast', 'speed', 'hard', 'harder', 'difficult', 'crazy', 'insane'])) { g.speed = clamp((g.speed || 1) * 1.3, 0.5, 2.5); notes.push('made it faster'); }
         if (has(s, ['slower', 'slow', 'easy', 'easier', 'calm', 'relax'])) { g.speed = clamp((g.speed || 1) / 1.3, 0.5, 2.5); notes.push('made it slower'); }
         const lm = s.match(/(\d+)\s*(lives|life|hearts?)/);
         if (lm) { g.lives = +lm[1]; notes.push('set ' + clamp(+lm[1], 1, 9) + ' lives'); }
         else if (/more (lives|life|hearts)/.test(s)) { g.lives = (g.lives || 3) + 2; notes.push('added more lives'); }
         else if (/(fewer|less) (lives|life|hearts)/.test(s)) { g.lives = Math.max(1, (g.lives || 3) - 1); notes.push('took a life away'); }
-        if (theme && !tm && autoTitle) g.title = theme.title || theme.name + ' ' + { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake' }[g.template];
+        if (theme && !tm && autoTitle) g.title = theme.title || theme.name + ' ' + (SUFFIX[g.template] || 'Game');
         if (tm) { g.title = tm[1].trim(); notes.push('named it "' + g.title + '"'); }
         if (/\b(darker|dark|night)\b/.test(s) && !theme) { g.bg1 = '#12122e'; g.bg2 = '#2a1a4d'; notes.push('made it dark'); }
         if (/\b(brighter|bright|sunny|day)\b/.test(s) && !theme) { g.bg1 = '#8fdcff'; g.bg2 = '#4caf50'; notes.push('made it bright'); }
@@ -99,7 +106,7 @@
                 if (good) g.item = good;
                 if (bad) g.bad = bad;
                 notes.push('picked ' + [player, good, bad].filter(Boolean).join(' ') + ' for the game');
-                if (!tm && autoTitle) g.title = g._first.replace(/s$/, '').replace(/^./, c => c.toUpperCase()) + ' ' + { catch: 'Catcher', dodge: 'Dodge', jump: 'Run', snake: 'Snake' }[g.template];
+                if (!tm && autoTitle) g.title = g._first.replace(/s$/, '').replace(/^./, c => c.toUpperCase()) + ' ' + (SUFFIX[g.template] || 'Game');
             }
             delete g._first;
         }

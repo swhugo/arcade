@@ -15,7 +15,13 @@
         G('snake', 'snake', 'Snake', '🐍', '🍎', '', '#1c3b2a', '#0e1f16', 1, 1),
         G('candy-snake', 'snake', 'Candy Snake', '🐛', '🍬', '', '#ff9ccf', '#8e3cd8', 1.2, 1),
         G('snow-catch', 'catch', 'Snow Catcher', '⛄', '❄️', '🔥', '#bfe6ff', '#5d8fc7', 1, 3),
-        G('lava-jump', 'jump', 'Lava Jump', '🥷', '💎', '🔥', '#ff8a3d', '#6b1308', 1.2, 3)
+        G('lava-jump', 'jump', 'Lava Jump', '🥷', '💎', '🔥', '#ff8a3d', '#6b1308', 1.2, 3),
+        G('sky-pilot', 'plane', 'Sky Pilot', '✈️', '🪙', '🐦', '#5cc8ff', '#b9ecff', 1, 3),
+        G('jet-storm', 'plane', 'Jet Storm', '🛩️', '⭐', '⛈️', '#3a3f6b', '#8a6fb0', 1.3, 3),
+        G('penalty-kick', 'football', 'Penalty Kick', '🏃', '⚽', '🧤', '#7ad7ff', '#2e8b3d', 1, 3),
+        G('night-penalties', 'football', 'Night Penalties', '🕺', '⚽', '🦸', '#0b1033', '#14532d', 1.3, 3),
+        G('tennis-pro', 'tennis', 'Tennis Pro', '🧑‍🦱', '🎾', '🤖', '#4aa3ff', '#2f6fd0', 1, 3),
+        G('beach-tennis', 'tennis', 'Beach Tennis', '😎', '🎾', '🦀', '#ffe29a', '#f2a65a', 1, 3)
     ];
 
     const THEMES = [['#7ad7ff', '#2f9e44'], ['#0b0b2e', '#3b1a73'], ['#ffb347', '#b8442a'], ['#3ec6ff', '#0a2f6b'], ['#ff9ccf', '#8e3cd8'], ['#1c3b2a', '#0e1f16']];
@@ -35,7 +41,7 @@
 
     // ---- Home ----
     let filter = 'all';
-    const CHIPS = [['all', 'All'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['snake', '🐍 Snake']];
+    const CHIPS = [['all', 'All'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['snake', '🐍 Snake']];
 
     function renderHome() {
         $('chips').innerHTML = '';
