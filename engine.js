@@ -196,12 +196,14 @@
             return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
         };
         const start = () => { game = makers[cfg.template](cfg, input); state = 'play'; newBest = false; };
+        const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
         const onKeyDown = e => {
+            if (typing(e)) return;
             if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
             input.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
             if ((e.key === ' ' || e.key === 'Enter') && state !== 'play') start();
         };
-        const onKeyUp = e => { input.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; };
+        const onKeyUp = e => { if (typing(e)) return; input.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; };
         let sx = 0, sy = 0;
         const onDown = e => {
             const p = toCanvas(e);
