@@ -10,6 +10,7 @@
         plane: { name: 'Airplane', icon: '✈️', desc: 'Fly through the sky: move up and down, grab coins, avoid birds.' },
         football: { name: 'Football', icon: '⚽', desc: 'Penalty shootout: aim with the mouse or arrows, click or Space to shoot.' },
         tennis: { name: 'Tennis', icon: '🎾', desc: 'Rally against the bot: move up and down and return the ball.' },
+        app: { name: 'Full game', icon: '🎮', desc: '', hidden: true },
         custom: { name: 'AI game', icon: '✨', desc: 'Built by the AI just for you.', hidden: true }
     };
 
@@ -404,7 +405,20 @@
         return { stop() { frame.remove(); canvas.style.display = ''; } };
     }
 
+    // Full apps (chess, flight simulator) run on their own server and are shown in a frame.
+    function playApp(canvas, cfg) {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('allow', 'fullscreen; autoplay; pointer-lock; clipboard-write');
+        frame.setAttribute('allowfullscreen', '');
+        frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000';
+        frame.src = location.protocol + '//' + location.hostname + ':' + cfg.port + '/';
+        canvas.style.display = 'none';
+        canvas.parentNode.appendChild(frame);
+        return { stop() { frame.remove(); canvas.style.display = ''; } };
+    }
+
     function play(canvas, cfg, hooks) {
+        if (cfg.template === 'app') return playApp(canvas, cfg);
         if (cfg.template === 'custom') return playCustom(canvas, cfg);
         hooks = hooks || {};
         canvas.width = W; canvas.height = H;

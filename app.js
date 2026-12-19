@@ -24,6 +24,12 @@
         G('beach-tennis', 'tennis', 'Beach Tennis', '😎', '🎾', '🦀', '#ffe29a', '#f2a65a', 1, 3)
     ];
 
+    const APPS = [
+        { id: 'chess', builtin: true, template: 'app', port: 3001, title: 'Chess', player: '♟️', item: '♞', bad: '♚', bg1: '#2b2b3d', bg2: '#8a6f4d', speed: 1, lives: 1, big: true },
+        { id: 'flightsim', builtin: true, template: 'app', port: 3002, title: 'Flight Simulator', player: '✈️', item: '☁️', bad: '', bg1: '#2e8bff', bg2: '#bfe6ff', speed: 1, lives: 1, big: true }
+    ];
+    BUILTIN.unshift(...APPS);
+
     const THEMES = [['#7ad7ff', '#2f9e44'], ['#0b0b2e', '#3b1a73'], ['#ffb347', '#b8442a'], ['#3ec6ff', '#0a2f6b'], ['#ff9ccf', '#8e3cd8'], ['#1c3b2a', '#0e1f16']];
     const PICKS = ['😀', '😎', '🐱', '🐶', '🦊', '🐸', '🦄', '🚀', '🤖', '👻', '🍎', '🍕', '🍪', '⭐', '💎', '🪙', '🎁', '💣', '☄️', '🔥', '🌵', '🦈', '👾', '🕷️'];
 
@@ -41,7 +47,7 @@
 
     // ---- Home ----
     let filter = 'all';
-    const CHIPS = [['all', 'All'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['snake', '🐍 Snake']];
+    const CHIPS = [['all', 'All'], ['app', '🎮 Big games'], ['mine', '⭐ My games'], ['catch', '🧺 Catcher'], ['dodge', '🏃 Dodge'], ['jump', '🦘 Runner'], ['plane', '✈️ Airplane'], ['football', '⚽ Football'], ['tennis', '🎾 Tennis'], ['snake', '🐍 Snake']];
 
     function renderHome() {
         $('chips').innerHTML = '';
@@ -76,7 +82,7 @@
             if (g.item) art.insertAdjacentHTML('beforeend', '<span class="a"></span>'), art.querySelector('.a').textContent = g.item;
             if (g.bad) art.insertAdjacentHTML('beforeend', '<span class="b"></span>'), art.querySelector('.b').textContent = g.bad;
             c.querySelector('b').textContent = g.title;
-            c.querySelector('small').textContent = E.TEMPLATES[g.template].name + (best ? ' · Best ' + best : '');
+            c.querySelector('small').textContent = g.template === 'app' ? 'Full game' : E.TEMPLATES[g.template].name + (best ? ' · Best ' + best : '');
             if (!g.builtin) c.insertAdjacentHTML('beforeend', '<span class="tag">MINE</span>');
             c.onclick = () => { location.hash = '#/play/' + g.id; };
             grid.appendChild(c);
@@ -93,6 +99,10 @@
         if (!g) { location.hash = '#/'; return; }
         $('play-title').textContent = g.player + ' ' + g.title;
         session = E.play($('canvas'), g);
+        const isApp = g.template === 'app';
+        $('stage').classList.toggle('tall', isApp);
+        $('play-remix').hidden = isApp; $('play-share').hidden = isApp;
+        if (isApp) fetch('/api/apps').then(r => r.json()).then(d => { if (d[g.id] && !d[g.id].up) toast('This game is starting… reload in a few seconds if it stays black.'); }).catch(() => {});
         $('play-remix').textContent = g.builtin ? '🎨 Remix' : '✏️ Edit';
         $('play-remix').onclick = () => { if (g.builtin) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
         $('play-share').onclick = () => {

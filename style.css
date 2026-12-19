@@ -78,3 +78,4 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .stage:fullscreen iframe { width: 100vw; height: 100vh; }
 .ai-head > div, .ai-head { gap: 10px; flex-wrap: wrap; }
 .keybtn { padding: 5px 12px; font-size: .8rem; }
+.stage.tall { max-width: 1200px; aspect-ratio: auto; height: min(82vh, 780px); }

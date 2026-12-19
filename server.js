@@ -1,4 +1,6 @@
 const http = require('http');
+const net = require('net');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -84,6 +86,33 @@ async function askClaude(messages, current) {
     return out;
 }
 
+// Big games that are their own projects: Arcade starts them if they are not already running.
+const APPS = [
+    { id: 'chess', dir: path.join(ROOT, '..', 'chess'), port: 3001 },
+    { id: 'flightsim', dir: path.join(ROOT, '..', 'flightsim'), port: 3002 }
+];
+const children = [];
+function isUp(port) {
+    return new Promise(resolve => {
+        const c = net.connect({ port, host: '127.0.0.1' });
+        c.once('connect', () => { c.destroy(); resolve(true); });
+        c.once('error', () => resolve(false));
+        c.setTimeout(800, () => { c.destroy(); resolve(false); });
+    });
+}
+async function startApps() {
+    for (const a of APPS) {
+        if (!fs.existsSync(path.join(a.dir, 'server.js')) || await isUp(a.port)) continue;
+        const child = spawn(process.execPath, ['server.js'], { cwd: a.dir, env: Object.assign({}, process.env, { PORT: String(a.port) }), stdio: 'ignore', windowsHide: true });
+        child.on('error', () => {});
+        children.push(child);
+        console.log('Started ' + a.id + ' on http://localhost:' + a.port);
+    }
+}
+function stopApps() { children.forEach(c => { try { c.kill(); } catch (e) {} }); }
+process.on('exit', stopApps);
+['SIGINT', 'SIGTERM'].forEach(sig => process.on(sig, () => process.exit(0)));
+
 http.createServer(async (req, res) => {
     let name;
     try {
@@ -107,6 +136,11 @@ http.createServer(async (req, res) => {
             return json(res, 200, { ok: true });
         } catch (e) { return json(res, 400, { error: 'Could not save the key.' }); }
     }
+    if (name === 'api/apps') {
+        const out = {};
+        for (const a of APPS) out[a.id] = { port: a.port, up: await isUp(a.port) };
+        return json(res, 200, out);
+    }
     if (name === 'api/ai/status') return json(res, 200, { online: !!process.env.ANTHROPIC_API_KEY });
     if (name === 'api/ai' && req.method === 'POST') {
         if (!process.env.ANTHROPIC_API_KEY) return json(res, 503, { error: 'no key' });
@@ -128,4 +162,4 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] });
         res.end(content);
     });
-}).listen(PORT, () => console.log('Arcade running on http://localhost:' + PORT));
+}).listen(PORT, () => { console.log('Arcade running on http://localhost:' + PORT); startApps(); });
