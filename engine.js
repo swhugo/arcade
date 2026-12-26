@@ -618,11 +618,25 @@
         frame.setAttribute('allow', 'fullscreen; autoplay; pointer-lock; clipboard-write');
         frame.setAttribute('allowfullscreen', '');
         frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000';
-        frame.src = cfg.url || location.protocol + '//' + location.hostname + ':' + cfg.port + '/';
-        canvas.style.display = 'none';
-        canvas.parentNode.appendChild(frame);
+        const file = location.protocol === 'file:', src = cfg.url || (file ? 'http://localhost' : location.protocol + '//' + location.hostname) + ':' + cfg.port + '/';
+        // never just a black screen: say what is going on until the game answers
+        const box = document.createElement('div'), text = document.createElement('p'), link = document.createElement('a');
+        box.style.cssText = 'height:100%;min-height:260px;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#fff;background:#1b1740;font-size:20px';
+        text.style.cssText = 'margin:0;max-width:34ch;line-height:1.45'; text.textContent = 'Loading ' + cfg.title + '…';
+        link.href = src; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Open the game in its own tab'; link.style.cssText = 'color:#ffcb2e;font-weight:700';
+        box.append(text, link); canvas.style.display = 'none'; canvas.parentNode.append(box, frame); frame.style.display = 'none';
+        let timer = 0, gone = false;
+        const knock = () => fetch(src, { mode: 'no-cors', cache: 'no-store' }).then(() => {
+            if (gone) return;
+            box.remove(); frame.style.display = 'block'; frame.src = src;
+        }).catch(() => {
+            if (gone) return;
+            text.textContent = cfg.url ? cfg.title + ' cannot be reached. Is the internet on? Trying again…' : cfg.title + ' is not running. Double-click start-all-apps.bat on the computer. This page tries again by itself…';
+            timer = setTimeout(knock, 2000);
+        });
+        knock();
         frame.addEventListener('load', () => frame.focus()); // so the keyboard works right away
-        return { stop() { frame.remove(); canvas.style.display = ''; } };
+        return { stop() { gone = true; clearTimeout(timer); box.remove(); frame.remove(); canvas.style.display = ''; } };
     }
 
     function play(canvas, cfg, hooks) {

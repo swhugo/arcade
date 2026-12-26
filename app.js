@@ -16,7 +16,7 @@
     ];
     // On the internet (GitHub Pages) every game has its own page next to this one: the name of its GitHub repository.
     // A game shows up here by itself as soon as its page is online.
-    const ONLINE = !location.port || /[?&]online/.test(location.search);
+    const ONLINE = (!location.port && location.protocol !== 'file:') || /[?&]online/.test(location.search);
     const REPOS = { kerbkings: 'kerbkings', lootcity: 'palmcity', stormpilot: 'stormpilot', uboat: 'uboat', chess: 'chess', geo: 'geoguess', santaufo: 'santaufo' };
     if (ONLINE) BUILTIN.forEach(g => { g.url = location.origin + '/' + REPOS[g.id] + '/'; g.off = true; });
     const findOnline = () => Promise.all(BUILTIN.map(g => fetch(g.url, { method: 'HEAD' }).then(r => { g.off = !r.ok; }).catch(() => {})));
