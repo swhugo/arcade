@@ -8,6 +8,7 @@
     const BUILTIN = [
         app('kerbkings', 3010, 'Kerb Kings', '🏎️', '🏁', '🏆', '#d8322a', '#23262b'),
         app('lootcity', 3006, 'Palm City', '🌴', '💰', '🚓', '#ff9f6b', '#7a2f7d'),
+        app('stormpilot', 3011, 'Storm Pilot', '🚁', '🛟', '⛈️', '#e5732e', '#1d3f5c'),
         app('uboat', 3009, 'SEAL U-Boat', '🌊', '💣', '⚓', '#3f8fa8', '#0d2b3a'),
         app('chess', 3001, 'Chess', '♟️', '♞', '♚', '#2b2b3d', '#8a6f4d'),
         app('geo', 3004, 'Geo Guess', '🌍', '📍', '🧭', '#3aa65a', '#1c4f8a'),
