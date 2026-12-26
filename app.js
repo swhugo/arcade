@@ -4,6 +4,7 @@
 
     // ---- Big games: own projects with their own server. Add new ones to APPS in server.js too ----
     const app = (id, port, title, player, item, bad, bg1, bg2) => ({ id, builtin: true, template: 'app', port, title, player, item, bad, bg1, bg2, speed: 1, lives: 1, big: true });
+    const MAKER = false; // the game maker (create, import, remix); set to true to bring it back
     const BUILTIN = [
         app('kerbkings', 3010, 'Kerb Kings', '🏎️', '🏁', '🏆', '#d8322a', '#23262b'),
         app('lootcity', 3006, 'Palm City', '🌴', '💰', '🚓', '#ff9f6b', '#7a2f7d'),
@@ -51,10 +52,11 @@
 
     function renderHome() {
         $('chips').innerHTML = '';
+        const mineIds = new Set(loadMine().map(g => g.id));
         // only show the kinds of games that are really there
         const kinds = new Set(allGames().map(g => g.template));
         if (filter !== 'all' && filter !== 'mine' && !kinds.has(filter)) filter = 'all';
-        CHIPS.filter(([k]) => k === 'all' || k === 'mine' || kinds.has(k)).forEach(([k, label]) => {
+        CHIPS.filter(([k]) => k === 'all' || (k === 'mine' ? MAKER || mineIds.size : kinds.has(k))).forEach(([k, label]) => {
             const b = document.createElement('button');
             b.className = 'chip' + (filter === k ? ' on' : '');
             b.textContent = label;
@@ -63,7 +65,6 @@
         });
         $('sort').value = sortBy;
         const q = $('search').value.trim().toLowerCase();
-        const mineIds = new Set(loadMine().map(g => g.id));
         let list = allGames().filter(g =>
             (filter === 'all' || (filter === 'mine' ? mineIds.has(g.id) : g.template === filter)) &&
             (!q || g.title.toLowerCase().includes(q)));
@@ -71,7 +72,7 @@
         if (score) list = list.slice().sort((a, b) => score(b) - score(a));
         const grid = $('grid');
         grid.innerHTML = '';
-        if (!q && (filter === 'all' || filter === 'mine')) {
+        if (MAKER && !q && (filter === 'all' || filter === 'mine')) {
             const c = document.createElement('button');
             c.className = 'card new';
             c.innerHTML = '<div class="art">＋</div><div class="meta"><b>Create a game</b><small>Make your own in 1 minute</small></div>';
@@ -124,7 +125,7 @@
         session = E.play($('canvas'), g);
         const isApp = g.template === 'app';
         $('stage').classList.toggle('tall', isApp);
-        $('play-remix').hidden = isApp; $('play-share').hidden = isApp;
+        $('play-remix').hidden = isApp || !MAKER; $('play-share').hidden = isApp;
         if (isApp) fetch('/api/apps').then(r => r.json()).then(d => { if (d[g.id] && !d[g.id].up) toast('This game is starting… reload in a few seconds if it stays black.'); }).catch(() => {});
         $('play-remix').textContent = isMine ? '✏️ Edit' : '🎨 Remix';
         $('play-remix').onclick = () => { if (!isMine) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
@@ -355,11 +356,12 @@
         ['home', 'play', 'create'].forEach(v => { $('view-' + v).hidden = true; });
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         if (h[0] === 'play' && h[1]) { $('view-play').hidden = false; showPlay(h[1]); }
-        else if (h[0] === 'create') { $('view-create').hidden = false; showCreate(); }
-        else if (h[0] === 'edit' && h[1]) { $('view-create').hidden = false; showCreate(h[1]); }
+        else if (MAKER && h[0] === 'create') { $('view-create').hidden = false; showCreate(); }
+        else if (MAKER && h[0] === 'edit' && h[1]) { $('view-create').hidden = false; showCreate(h[1]); }
         else { $('view-home').hidden = false; renderHome(); }
         window.scrollTo(0, 0);
     }
+    $('btn-create').hidden = $('btn-import').hidden = !MAKER;
     $('sort').onchange = e => { sortBy = e.target.value; renderHome(); };
     $('btn-create').onclick = () => { remixFrom = null; location.hash = '#/create'; };
     $('logo').onclick = e => { e.preventDefault(); location.hash = '#/'; };
