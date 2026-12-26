@@ -166,10 +166,8 @@ async function gamesApi(req, res, parts) {
 }
 
 // Big games that are their own projects: Arcade starts them if they are not already running.
-const APPS = [
-    { id: 'chess', dir: path.join(ROOT, '..', 'chess'), port: 3001 },
-    { id: 'flightsim', dir: path.join(ROOT, '..', 'flightsim'), port: 3002 }
-];
+const APPS = [['chess', 3001], ['geo', 3004], ['lootcity', 3006], ['santaufo', 3007], ['uboat', 3009], ['kerbkings', 3010]]
+    .map(([id, port]) => ({ id, port, dir: path.join(ROOT, '..', id) }));
 const children = [];
 function isUp(port) {
     return new Promise(resolve => {

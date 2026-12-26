@@ -2,39 +2,18 @@
     const E = window.ArcadeEngine;
     const $ = id => document.getElementById(id);
 
-    // ---- Built-in games (presets of the four templates) ----
+    // ---- Big games: own projects with their own server. Add new ones to APPS in server.js too ----
+    const app = (id, port, title, player, item, bad, bg1, bg2) => ({ id, builtin: true, template: 'app', port, title, player, item, bad, bg1, bg2, speed: 1, lives: 1, big: true });
+    const BUILTIN = [
+        app('kerbkings', 3010, 'Kerb Kings', '🏎️', '🏁', '🏆', '#d8322a', '#23262b'),
+        app('lootcity', 3006, 'Palm City', '🌴', '💰', '🚓', '#ff9f6b', '#7a2f7d'),
+        app('uboat', 3009, 'SEAL U-Boat', '🌊', '💣', '⚓', '#3f8fa8', '#0d2b3a'),
+        app('chess', 3001, 'Chess', '♟️', '♞', '♚', '#2b2b3d', '#8a6f4d'),
+        app('geo', 3004, 'Geo Guess', '🌍', '📍', '🧭', '#3aa65a', '#1c4f8a'),
+        app('santaufo', 3007, 'Santas UFO-Schlitten', '🎅', '🎁', '🏠', '#1b2a5c', '#b8283a')
+    ];
     const G = (id, template, title, player, item, bad, bg1, bg2, speed, lives) =>
         ({ id, builtin: true, template, title, player, item, bad, bg1, bg2, speed, lives });
-    const BUILTIN = [
-        G('fruit-catch', 'catch', 'Fruit Catch', '🧺', '🍎', '💣', '#7ad7ff', '#2f9e44', 1, 3),
-        G('pizza-rain', 'catch', 'Pizza Rain', '😋', '🍕', '🌶️', '#ffb347', '#b8442a', 1.1, 3),
-        G('space-dodge', 'dodge', 'Space Dodge', '🚀', '⭐', '☄️', '#0b0b2e', '#3b1a73', 1, 3),
-        G('shark-swim', 'dodge', 'Shark Swim', '🐠', '🫧', '🦈', '#3ec6ff', '#0a2f6b', 1, 3),
-        G('dino-run', 'jump', 'Dino Run', '🦖', '🥩', '🌵', '#ffe9a8', '#d9a441', 1, 3),
-        G('bunny-hop', 'jump', 'Bunny Hop', '🐰', '🥕', '🪨', '#a8e6ff', '#58b368', 1, 3),
-        G('snake', 'snake', 'Snake', '🐍', '🍎', '', '#1c3b2a', '#0e1f16', 1, 1),
-        G('candy-snake', 'snake', 'Candy Snake', '🐛', '🍬', '', '#ff9ccf', '#8e3cd8', 1.2, 1),
-        G('snow-catch', 'catch', 'Snow Catcher', '⛄', '❄️', '🔥', '#bfe6ff', '#5d8fc7', 1, 3),
-        G('lava-jump', 'jump', 'Lava Jump', '🥷', '💎', '🔥', '#ff8a3d', '#6b1308', 1.2, 3),
-        G('sky-pilot', 'plane', 'Sky Pilot', '✈️', '🪙', '🐦', '#5cc8ff', '#b9ecff', 1, 3),
-        G('jet-storm', 'plane', 'Jet Storm', '🛩️', '⭐', '⛈️', '#3a3f6b', '#8a6fb0', 1.3, 3),
-        G('penalty-kick', 'football', 'Penalty Kick', '🏃', '⚽', '🧤', '#7ad7ff', '#2e8b3d', 1, 3),
-        G('night-penalties', 'football', 'Night Penalties', '🕺', '⚽', '🦸', '#0b1033', '#14532d', 1.3, 3),
-        G('tennis-pro', 'tennis', 'Tennis Pro', '🧑‍🦱', '🎾', '🤖', '#4aa3ff', '#2f6fd0', 1, 3),
-        G('beach-tennis', 'tennis', 'Beach Tennis', '😎', '🎾', '🦀', '#ffe29a', '#f2a65a', 1, 3),
-        G('road-rush', 'race', 'Road Rush', '😎', '🪙', '🚧', '#2e8b3d', '#14532d', 1, 3),
-        G('desert-dash', 'race', 'Desert Dash', '🤠', '💎', '🌵', '#f4d58d', '#b5651d', 1.2, 3),
-        G('hoop-star', 'hoops', 'Hoop Star', '😎', '🏀', '🤺', '#ff9f43', '#6c3b1a', 1, 3),
-        G('street-hoops', 'hoops', 'Street Hoops', '🧢', '🏀', '🦹', '#2d3a5a', '#0b1020', 1.3, 3),
-        G('brick-smash', 'bricks', 'Brick Smash', '🛸', '⚪', '💣', '#1b1f4a', '#4b2a7a', 1, 3),
-        G('candy-bricks', 'bricks', 'Candy Bricks', '🍭', '🍬', '🌶️', '#ff9ccf', '#8e3cd8', 1.15, 3)
-    ];
-
-    const APPS = [
-        { id: 'chess', builtin: true, template: 'app', port: 3001, title: 'Chess', player: '♟️', item: '♞', bad: '♚', bg1: '#2b2b3d', bg2: '#8a6f4d', speed: 1, lives: 1, big: true },
-        { id: 'flightsim', builtin: true, template: 'app', port: 3002, title: 'Flight Simulator', player: '✈️', item: '☁️', bad: '', bg1: '#2e8bff', bg2: '#bfe6ff', speed: 1, lives: 1, big: true }
-    ];
-    BUILTIN.unshift(...APPS);
 
     const THEMES = [['#7ad7ff', '#2f9e44'], ['#0b0b2e', '#3b1a73'], ['#ffb347', '#b8442a'], ['#3ec6ff', '#0a2f6b'], ['#ff9ccf', '#8e3cd8'], ['#1c3b2a', '#0e1f16']];
     const PICKS = ['😀', '😎', '🐱', '🐶', '🦊', '🐸', '🦄', '🚀', '🤖', '👻', '🍎', '🍕', '🍪', '⭐', '💎', '🪙', '🎁', '💣', '☄️', '🔥', '🌵', '🦈', '👾', '🕷️'];
@@ -72,7 +51,10 @@
 
     function renderHome() {
         $('chips').innerHTML = '';
-        CHIPS.forEach(([k, label]) => {
+        // only show the kinds of games that are really there
+        const kinds = new Set(allGames().map(g => g.template));
+        if (filter !== 'all' && filter !== 'mine' && !kinds.has(filter)) filter = 'all';
+        CHIPS.filter(([k]) => k === 'all' || k === 'mine' || kinds.has(k)).forEach(([k, label]) => {
             const b = document.createElement('button');
             b.className = 'chip' + (filter === k ? ' on' : '');
             b.textContent = label;

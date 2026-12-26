@@ -621,6 +621,7 @@
         frame.src = location.protocol + '//' + location.hostname + ':' + cfg.port + '/';
         canvas.style.display = 'none';
         canvas.parentNode.appendChild(frame);
+        frame.addEventListener('load', () => frame.focus()); // so the keyboard works right away
         return { stop() { frame.remove(); canvas.style.display = ''; } };
     }
 
