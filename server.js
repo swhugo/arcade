@@ -243,4 +243,4 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': MIME[path.extname(name)] });
         res.end(content);
     });
-}).listen(PORT, () => { console.log('PlayGame running on http://localhost:' + PORT); startApps(); });
+}).listen(PORT, () => { console.log('GameGaming running on http://localhost:' + PORT); startApps(); });

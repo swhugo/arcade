@@ -618,7 +618,7 @@
         frame.setAttribute('allow', 'fullscreen; autoplay; pointer-lock; clipboard-write');
         frame.setAttribute('allowfullscreen', '');
         frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000';
-        frame.src = location.protocol + '//' + location.hostname + ':' + cfg.port + '/';
+        frame.src = cfg.url || location.protocol + '//' + location.hostname + ':' + cfg.port + '/';
         canvas.style.display = 'none';
         canvas.parentNode.appendChild(frame);
         frame.addEventListener('load', () => frame.focus()); // so the keyboard works right away

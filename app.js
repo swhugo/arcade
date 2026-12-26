@@ -14,6 +14,12 @@
         app('geo', 3004, 'Geo Guess', '🌍', '📍', '🧭', '#3aa65a', '#1c4f8a'),
         app('santaufo', 3007, 'Santas UFO-Schlitten', '🎅', '🎁', '🏠', '#1b2a5c', '#b8283a')
     ];
+    // On the internet (GitHub Pages) every game has its own page next to this one: the name of its GitHub repository.
+    // A game shows up here by itself as soon as its page is online.
+    const ONLINE = !location.port || /[?&]online/.test(location.search);
+    const REPOS = { kerbkings: 'kerbkings', lootcity: 'palmcity', stormpilot: 'stormpilot', uboat: 'uboat', chess: 'chess', geo: 'geoguess', santaufo: 'santaufo' };
+    if (ONLINE) BUILTIN.forEach(g => { g.url = location.origin + '/' + REPOS[g.id] + '/'; g.off = true; });
+    const findOnline = () => Promise.all(BUILTIN.map(g => fetch(g.url, { method: 'HEAD' }).then(r => { g.off = !r.ok; }).catch(() => {})));
     const G = (id, template, title, player, item, bad, bg1, bg2, speed, lives) =>
         ({ id, builtin: true, template, title, player, item, bad, bg1, bg2, speed, lives });
 
@@ -30,11 +36,12 @@
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(r => r.json());
     const allGames = () => {
         const mine = loadMine(), ids = new Set(mine.map(g => g.id));
-        return mine.concat(community.filter(g => !ids.has(g.id)), BUILTIN);
+        return mine.concat(community.filter(g => !ids.has(g.id)), BUILTIN.filter(g => !g.off));
     };
     const find = id => allGames().find(g => g.id === id);
     const statOf = id => stats[id] || { plays: 0, likes: 0 };
     function loadCommunity() {
+        if (ONLINE) return findOnline(); // no server there, so no shared games and no counting
         return fetch('/api/games').then(r => r.json()).then(d => {
             community = (d.games || []).map(g => Object.assign(g, { community: true }));
             stats = d.stats || {};
@@ -127,11 +134,12 @@
         const isApp = g.template === 'app';
         $('stage').classList.toggle('tall', isApp);
         $('play-remix').hidden = isApp || !MAKER; $('play-share').hidden = isApp;
-        if (isApp) fetch('/api/apps').then(r => r.json()).then(d => { if (d[g.id] && !d[g.id].up) toast('This game is starting… reload in a few seconds if it stays black.'); }).catch(() => {});
+        $('play-like').hidden = $('play-count').hidden = ONLINE;
+        if (isApp && !ONLINE) fetch('/api/apps').then(r => r.json()).then(d => { if (d[g.id] && !d[g.id].up) toast('This game is starting… reload in a few seconds if it stays black.'); }).catch(() => {});
         $('play-remix').textContent = isMine ? '✏️ Edit' : '🎨 Remix';
         $('play-remix').onclick = () => { if (!isMine) { remixFrom = g; location.hash = '#/create'; } else location.hash = '#/edit/' + g.id; };
         // plays and likes
-        post('/api/games/' + id + '/play').then(st => { stats[id] = st; showCounts(); }).catch(() => {});
+        if (!ONLINE) post('/api/games/' + id + '/play').then(st => { stats[id] = st; showCounts(); }).catch(() => {});
         const showCounts = () => {
             const st = statOf(id), on = liked().includes(id);
             $('play-like').textContent = (on ? '♥ ' : '♡ ') + st.likes;
@@ -371,6 +379,6 @@
         else renderHome();
     });
     window.addEventListener('hashchange', route);
-    route();
-    loadCommunity().then(() => { if (!$('view-home').hidden) renderHome(); });
+    if (ONLINE) loadCommunity().then(route); // first see which games are there, so a link straight to a game works
+    else { route(); loadCommunity().then(() => { if (!$('view-home').hidden) renderHome(); }); }
 })();
