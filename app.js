@@ -6,7 +6,7 @@
     const app = (id, port, title, player, item, bad, bg1, bg2) => ({ id, builtin: true, template: 'app', port, title, player, item, bad, bg1, bg2, speed: 1, lives: 1, big: true });
     const MAKER = false; // the game maker (create, import, remix); set to true to bring it back
     const BUILTIN = [
-        app('kerbkings', 3010, 'Kerb Kings', '🏎️', '🏁', '🏆', '#d8322a', '#23262b'),
+        app('kerbkings', 3010, 'Corsa Octane', '🏎️', '🏁', '🏆', '#d8322a', '#23262b'),
         app('lootcity', 3006, 'Palm City', '🌴', '💰', '🚓', '#ff9f6b', '#7a2f7d'),
         app('stormpilot', 3011, 'Storm Pilot', '🚁', '🛟', '⛈️', '#e5732e', '#1d3f5c'),
         app('uboat', 3009, 'SEAL U-Boat', '🌊', '💣', '⚓', '#3f8fa8', '#0d2b3a'),
